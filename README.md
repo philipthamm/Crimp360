@@ -59,6 +59,8 @@ A signed release checks GitHub for updates at launch. A dot on the GitHub icon i
 
 Choose **Stable** or **Beta** under **Settings → Update channel**. Stable is the default and offers published stable builds. Beta offers the newest version across both channels. The setting is saved on the device. If you switch from an installed beta to Stable, wait for a stable version newer than the installed build. To opt in from 0.1.0, install the signed beta APK from [GitHub Releases](https://github.com/philipthamm/Crimp360/releases) over the existing installation, then select Beta.
 
+<img src="docs/screenshots/update-channel.png" width="230" alt="Update channel settings showing Stable selected and Beta available">
+
 ## Continuous integration and releases
 
 [Android CI](https://github.com/philipthamm/Crimp360/actions/workflows/android.yml) verifies the bundled viewer, runs JVM tests and Android lint, and builds the debug APK. The check is required for `main`. Same-repository pull requests are squash-merged automatically after a successful check. Fork pull requests run the same checks and require a maintainer to merge them.
