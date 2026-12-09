@@ -14,3 +14,9 @@ Android hangboard training with interactive 3D grip visualization.
 ## Status
 
 Implementation has not started. See [PLAN.md](PLAN.md) for requirements and implementation tasks, and [AGENTS.md](AGENTS.md) for coding agent instructions.
+
+## License
+
+Crimp360's original source code and documentation are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). Third-party components and assets follow their applicable license terms.
+
+A separate paid license is available by agreement with the copyright holder for proprietary redistribution of Crimp360 code outside the GPL. To request a private licensing conversation, open a public issue. [Start a licensing inquiry](https://github.com/philipthamm/Crimp360/issues/new?title=Commercial%20licensing%20inquiry)
