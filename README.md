@@ -67,7 +67,7 @@ Choose **Stable** or **Beta** under **Settings → Update channel**. Stable is t
 
 After each merge, CI tests the resulting `main` commit. If the checks pass, it builds, signs, and publishes a GitHub prerelease with `Crimp360.apk` and `SHA256SUMS`. A beta uses the base version in `gradle.properties` and the commit's first-parent sequence number `N` as its `-beta.N` suffix. Its Android version code is `2 × N`. The signing secrets are scoped to the `beta-release` GitHub Actions environment for `main`.
 
-For a manual stable release, use a tested commit on `main`, set `crimp360VersionName` to its stable base version, and set `crimp360VersionCode` to `2 × N + 1`, where `N` is `git rev-list --first-parent --count HEAD`. Assemble with those Gradle properties and run `tools/sign-release.sh`. Set `ANDROID_HOME`, `CRIMP360_KEYSTORE`, and `CRIMP360_SIGNING_PASSWORD_FILE` for the private signing key with alias `crimp360`. Publish the resulting APK and checksum under the stable tag `v<versionName>`. Keep the signing key across releases and advance the base version for subsequent betas.
+For a manual stable release, use a full clone and a tested commit on `main`. Set `crimp360VersionName` to its stable base version, and set `crimp360VersionCode` to `2 × N + 1`, where `N` is `git rev-list --first-parent --count HEAD`. Assemble with those Gradle properties and run `tools/sign-release.sh`. Set `ANDROID_HOME`, `CRIMP360_KEYSTORE`, and `CRIMP360_SIGNING_PASSWORD_FILE` for the private signing key with alias `crimp360`. Publish the resulting APK and checksum under the stable tag `v<versionName>`. Keep the signing key across releases and advance the base version for subsequent betas.
 
 ## References
 
