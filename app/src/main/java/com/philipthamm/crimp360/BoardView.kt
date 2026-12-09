@@ -6,7 +6,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -73,12 +72,10 @@ internal class BoardView(context: Context) : WebView(context) {
         lastDemonstration = demonstrate
         val next = JSONObject().put("deep", position == Position.DEEP)
             .put("autoRotate", autoRotate).put("demonstration", demonstration)
-        if (exercise != null && exercise.issue() == null) {
-            val grip = exercise.grip
+        val grip = exercise?.takeIf { it.issue() == null }?.grip
+        if (grip != null) {
             next.put("grip", JSONObject()
-                .put("x", grip.xMillimeters / 1000.0).put("depth", grip.depth / 1000.0).put("inset", grip.inset))
-            next.put("technique", exercise.technique.name)
-            next.put("fingers", JSONArray(Digit.entries.map { exercise.fingers and it.bit != 0 }))
+                .put("x", grip.xMillimeters / 1000.0).put("inset", grip.inset))
         }
         pose = next
         applyPose()

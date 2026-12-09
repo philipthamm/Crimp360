@@ -1,12 +1,11 @@
 import {
-  AnimationMixer, CapsuleGeometry, Color, DirectionalLight, Group, HemisphereLight,
-  LoopOnce, MathUtils, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, SphereGeometry, Vector3, WebGLRenderer,
+  AnimationMixer, Color, DirectionalLight, Group, HemisphereLight,
+  LoopOnce, MathUtils, PerspectiveCamera, Scene, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const background = 0xf7f6f2;
-const up = new Vector3(0, 1, 0);
+const background = 0x101719;
 const stage = new Scene();
 stage.background = new Color(background);
 const model = new Group();
@@ -30,88 +29,40 @@ stage.add(new HemisphereLight(0xfff8ec, 0xc3b5a2, 2.3));
 light(0xfff3dc, 2.6, -1.2, 1.5, 2);
 light(0xe4eeff, 1.15, 1, 0.1, 0.5);
 
-const fingerMaterial = new MeshStandardMaterial({ color: 0xbe9479, roughness: 0.76 });
-const joints = new SphereGeometry(1, 14, 10);
-const bones = new CapsuleGeometry(1, 1, 5, 12);
-const hands = new Group();
-hands.visible = false;
-model.add(hands);
+const highlight = {
+  gripBounds: { value: new Vector4() },
+  gripFace: { value: 1 },
+  gripDepth: { value: 0.029 },
+  gripGlow: { value: 0 },
+  gripGold: { value: new Color(0xe9b84a) },
+};
 
-function joint(parent, x, y, z, width, height, depth) {
-  const mesh = new Mesh(joints, fingerMaterial);
-  mesh.position.set(x, y, z);
-  mesh.scale.set(width, height, depth);
-  parent.add(mesh);
-}
-
-function finger(parent, points, radius) {
-  points.forEach(([x, y, z], index) => {
-    const thickness = index === 0 ? radius * 0.86 : radius;
-    joint(parent, x, y, z, thickness, thickness, thickness);
-    if (index === points.length - 1) return;
-    const a = new Vector3(x, y, z);
-    const b = new Vector3(...points[index + 1]);
-    const axis = b.clone().sub(a);
-    const segment = new Mesh(bones, fingerMaterial);
-    segment.position.copy(a).lerp(b, 0.5);
-    segment.quaternion.setFromUnitVectors(up, axis.clone().normalize());
-    segment.scale.set(thickness, (axis.length() + thickness) / 3, thickness);
-    parent.add(segment);
+function colorGripSurfaces(board) {
+  board.traverse(part => {
+    if (!part.isMesh || !part.material.name.startsWith('Yellow Poplar')) return;
+    part.material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, highlight);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGripPosition;\nvarying float vGripNormalZ;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGripPosition = position;\nvGripNormalZ = normal.z;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vGripPosition;
+          varying float vGripNormalZ;
+          uniform vec4 gripBounds;
+          uniform float gripFace, gripDepth, gripGlow;
+          uniform vec3 gripGold;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float x = abs(vGripPosition.x);
+          float y = vGripPosition.y * gripFace;
+          float z = vGripPosition.z * gripFace;
+          float inside = step(gripBounds.x, x) * step(x, gripBounds.y)
+                       * step(gripBounds.z, y) * step(y, gripBounds.w);
+          float facing = step(-0.15, vGripNormalZ * gripFace) * step(-0.004, z);
+          float recess = facing * (1.0 - smoothstep(gripDepth - 0.002, gripDepth, z));
+          diffuseColor.rgb = mix(diffuseColor.rgb, gripGold, gripGlow * inside * recess);`);
+    };
   });
-}
-
-function hand(side, grip, y, fingers, technique) {
-  const group = new Group();
-  group.position.set(side * grip.x, y, 0);
-  group.scale.x = side;
-  const active = fingers.slice(0, 4);
-  const count = active.filter(Boolean).length;
-  const offsets = [-0.018, -0.006, 0.006, 0.018];
-  const center = offsets.reduce((sum, offset, index) => sum + (active[index] ? offset / count : 0), 0);
-  const crimp = technique !== 'OPEN';
-  // The center pocket is shared, so the wrists angle outward below the contact points.
-  const spread = grip.x < 0.04 ? 0.034 : 0;
-  const palm = spread - center;
-  joint(group, palm, -0.046, 0.056, 0.027, 0.031, 0.009);
-  joint(group, palm + spread * 0.20, -0.078, 0.057, 0.016, 0.025, 0.0085);
-
-  offsets.forEach((offset, index) => {
-    const x = offset - center;
-    const splay = (index - 1.5) * 0.0012;
-    const radius = index === 3 ? 0.0040 : 0.0049;
-    const floor = 0.03 - grip.depth;
-    const tip = floor + radius * 0.86 + 0.00045;
-    const base = [x + spread, -0.028 - Math.abs(index - 1) * 0.003, 0.056];
-    if (active[index]) {
-      finger(group, [
-        [x + splay, grip.inset ? -0.001 : -0.003, tip],
-        [x + splay, 0.0007, 0.036],
-        [x + spread * 0.55, crimp ? 0.009 + (technique === 'FULL' ? 0.005 : 0) : -0.014, crimp ? 0.049 : 0.045],
-        base,
-      ], radius);
-    } else {
-      finger(group, [
-        [x * 1.12 + spread, -0.031, 0.078],
-        [x * 1.13 + spread, -0.020, 0.069],
-        [x * 1.10 + spread, -0.018, 0.056],
-        base,
-      ], index === 3 ? 0.0040 : 0.0048);
-    }
-  });
-
-  const thumbX = offsets[0] - center + spread;
-  const thumbReach = spread ? 0.010 : 0.020;
-  finger(group, fingers[4] ? [
-    [thumbX + 0.006, 0.010, 0.046],
-    [thumbX - 0.006, 0.000, 0.061],
-    [thumbX - 0.016, -0.015, 0.064],
-    [thumbX - 0.009, -0.047, 0.058],
-  ] : [
-    [thumbX - thumbReach, -0.029, 0.077],
-    [thumbX - thumbReach * 0.92, -0.043, 0.073],
-    [thumbX - 0.009, -0.054, 0.061],
-  ], 0.006);
-  return group;
 }
 
 let requested = { deep: false };
@@ -137,8 +88,7 @@ if (renderer) {
   let mixer;
   let animationTime;
   let lastPose;
-  let handKey;
-  let gripMove;
+  let litGrip;
   let interaction = false;
   let resumeMotionAt = 0;
   let sway = 0;
@@ -164,14 +114,19 @@ if (renderer) {
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     dirty = true;
-    if (lastPose) frame(lastPose, gripMove?.fromX);
+    if (lastPose) frame(lastPose);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  function frame(pose, previousX = 0) {
-    const targetY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.deep ? 0.065 : 0.125);
-    const width = pose.grip ? Math.max(0.24, Math.max(pose.grip.x, previousX) * 2 + 0.19) : 0.50;
+  function frame(pose) {
+    const zoom = pose.autoRotate ? 2 : 1;
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom;
+      camera.updateProjectionMatrix();
+    }
+    const targetY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.autoRotate ? 0.138 : pose.deep ? 0.065 : 0.125);
+    const width = pose.grip ? Math.max(0.24, pose.grip.x * 2 + 0.19) : 0.50;
     const depth = Math.max(0.42, width / (2 * Math.tan(Math.PI * 35 / 360) * Math.min(camera.aspect, 1.18)));
     cameraGoal = {
       position: new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth),
@@ -185,6 +140,7 @@ if (renderer) {
       status.textContent = 'The bundled hangboard could not be loaded.';
       return;
     }
+    colorGripSurfaces(board);
     model.add(gltf.scene);
     mixer = new AnimationMixer(gltf.scene);
     action = mixer.clipAction(gltf.animations[0]);
@@ -195,64 +151,28 @@ if (renderer) {
     dirty = true;
   }, undefined, () => { status.textContent = 'The bundled hangboard could not be loaded.'; });
 
-  function placeHands(pose) {
-    const y = board.position.y + (pose.grip.inset ? (pose.deep ? 0.010 : 0.007) : (pose.deep ? 0.006 : 0.003));
-    hands.clear();
-    hands.add(hand(-1, pose.grip, y, pose.fingers, pose.technique));
-    hands.add(hand(1, pose.grip, y, pose.fingers, pose.technique));
-    hands.visible = true;
-  }
-
-  function updateHands(pose, rolling, delta) {
-    if (rolling || !pose.grip) {
-      if (hands.visible) dirty = true;
-      hands.visible = false;
-      handKey = undefined;
-      gripMove = undefined;
-      return;
-    }
-    const { x, depth, inset } = pose.grip;
-    const key = [pose.deep, x, depth, inset, pose.technique, ...pose.fingers].join(',');
-    if (key !== handKey) {
-      handKey = key;
-      if (reducedMotion.matches) {
-        placeHands(pose);
-        hands.position.z = 0;
-        gripMove = undefined;
-        dirty = true;
-        return;
-      }
-      const retreat = hands.visible;
-      gripMove = {
-        time: retreat ? 0 : 0.22, placed: !retreat,
-        fromX: retreat ? hands.children[1].position.x : x,
-        fromDepth: retreat ? hands.position.z : 0,
-      };
-      if (!retreat) placeHands(pose);
-    }
-    if (!gripMove) return;
-
-    // Let go before sliding across the board so fingers never pass through the wood.
-    gripMove.time += Math.min(delta, 0.10);
-    const clearance = 0.078;
-    if (gripMove.time < 0.22) {
-      hands.position.z = MathUtils.lerp(gripMove.fromDepth, clearance, MathUtils.smoothstep(gripMove.time, 0, 0.22));
-    } else {
-      if (!gripMove.placed) {
-        placeHands(pose);
-        gripMove.placed = true;
-      }
-      const slide = MathUtils.smoothstep(gripMove.time, 0.22, 0.51);
-      const horizontal = MathUtils.lerp(gripMove.fromX, x, slide);
-      hands.children[0].position.x = -horizontal;
-      hands.children[1].position.x = horizontal;
-      hands.position.z = clearance * (1 - MathUtils.smoothstep(gripMove.time, 0.51, 0.78));
-      if (gripMove.time >= 0.78) {
-        if (gripMove.fromX !== x && !interaction && performance.now() >= resumeMotionAt) frame(pose);
-        gripMove = undefined;
+  function updateHighlight(pose, rolling, delta) {
+    const grip = rolling ? null : pose.grip;
+    const key = grip ? `${pose.deep},${grip.x},${grip.inset}` : null;
+    const strength = highlight.gripGlow;
+    const fade = reducedMotion.matches ? 1 : delta * 5;
+    const before = strength.value;
+    if (key !== litGrip) {
+      strength.value = rolling ? 0 : Math.max(0, strength.value - fade);
+      if (strength.value === 0) {
+        litGrip = key;
+        if (grip) {
+          // Absolute X covers the mirrored pockets. Y and Z follow the active board face.
+          const [left, right] = grip.inset ? [0.049, 0.072] : grip.x < 0.04 ? [0, 0.048]
+            : grip.x < 0.10 ? [0.048, 0.098] : [0.100, 0.184];
+          highlight.gripBounds.value.set(left, right, pose.deep ? -0.007 : -0.010, pose.deep ? 0.021 : 0.018);
+          highlight.gripFace.value = pose.deep ? -1 : 1;
+          highlight.gripDepth.value = grip.inset ? 0.003 : 0.029;
+        }
       }
     }
-    dirty = true;
+    if (key && key === litGrip) strength.value = Math.min(1, strength.value + fade);
+    if (before !== strength.value) dirty = true;
   }
 
   function moveModel(pose, now, delta) {
@@ -285,8 +205,7 @@ if (renderer) {
           (animationTime === undefined || animationTime === target);
         if (samePositionDemo && !reducedMotion.matches) animationTime = duration - target;
         if (animationTime === undefined) animationTime = target;
-        const keepPreviousGripInFrame = animationTime === target && hands.visible && !reducedMotion.matches;
-        frame(pose, keepPreviousGripInFrame ? hands.children[1].position.x : 0);
+        frame(pose);
         lastPose = pose;
         action.time = animationTime;
         mixer.update(0);
@@ -299,7 +218,7 @@ if (renderer) {
         mixer.update(0);
         dirty = true;
       }
-      updateHands(pose, animationTime !== target, delta);
+      updateHighlight(pose, animationTime !== target, delta);
       ambient = moveModel(pose, now, delta);
     }
     if (cameraGoal) {

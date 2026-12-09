@@ -3,14 +3,13 @@
     <string name="app_name">Crimp360</string>
     <string name="countdown_sound" translatable="false">Countdown sound</string>
     <string name="automatic_downloads" translatable="false">Automatic downloads</string>
-    <style name="Theme.Crimp360" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.Crimp360" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#F7F6F2</item>
-        <item name="android:statusBarColor">#F7F6F2</item>
-        <item name="android:navigationBarColor">#F7F6F2</item>
-        <item name="android:colorAccent">#1F634D</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#101719</item>
+        <item name="android:statusBarColor">#101719</item>
+        <item name="android:navigationBarColor">#101719</item>
+        <item name="android:colorAccent">#90E9C3</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>

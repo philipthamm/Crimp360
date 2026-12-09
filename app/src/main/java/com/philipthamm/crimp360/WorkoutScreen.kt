@@ -126,7 +126,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         addView(fingers)
         addView(counts.apply { setPadding(0, host.dp(4), 0, 0) })
         addView(progress, LinearLayout.LayoutParams(-1, host.dp(12)))
-        addView(confirm, LinearLayout.LayoutParams(-2, host.dp(48)))
+        addView(confirm, LinearLayout.LayoutParams(-2, host.dp(52)))
         addView(host.line().apply {
             gravity = Gravity.CENTER
             listOf(previous, pause, next, skip, end).forEach {

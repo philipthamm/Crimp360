@@ -13,8 +13,8 @@ internal class Cues {
 
     fun play(seconds: Int) {
         runCatching {
-            val cue = if (seconds == 0) long ?: tone(290, 523.25).also { long = it }
-                else short ?: tone(125, 659.25).also { short = it }
+            val cue = if (seconds == 0) long ?: tone(ZERO_CUE_MILLIS, 523.25).also { long = it }
+                else short ?: tone(500, 659.25).also { short = it }
             cue.stop()
             cue.reloadStaticData()
             cue.play()
