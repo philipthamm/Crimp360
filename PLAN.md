@@ -14,11 +14,11 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Main View
 
-- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Show it at twice the standard zoom. Let it rotate slowly at rest and pause that motion while the user interacts with it.
+- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Frame the entire board at the default zoom. Let it rotate slowly at rest and pause that motion while the user interacts with it.
 - Let users select and start a workout directly, with easy access to the last-used plan.
 - Provide access to training plans and history through clearly styled buttons with relevant icons while keeping the model view uncluttered.
 - Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
-- Use **Crimp360** as the app name. Use the PT wordmark and climbing icon for the launcher and splash screen.
+- Use **Crimp360** as the app name. Use the PT wordmark and gray carabiner for the launcher and splash screen.
 
 ### 3D Visualization
 
@@ -44,10 +44,10 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### Guided Workout
 
 - Let users choose and start a plan. Automatically run the preparation countdown, hangs, rests between repetitions, rests between sets, and exercise transitions.
-- Always show the current phase, remaining time, set and repetition, current grip, grip technique, added weight, and workout progress. Make the countdown legible from a distance.
+- Always show the current phase, remaining time, set and repetition, current grip, grip technique, added weight, and workout progress. Show the time and phase progress in a large circular timer below the model. Use icons with readable values and accessible labels for exercise properties.
 - During rest, show the next grip and any required board adjustment.
 - Use distinct, soft audio cues. Play a short tone each second for the last three seconds before the end of a phase, then a longer, clearly distinguishable tone at zero. Apply this at least to hangs and relevant countdowns. Let users mute the tones. Vibration is optional.
-- Support pause and resume, previous and next step, skip, and early termination. Keep the timer, 3D view, and progress consistent across navigation actions.
+- Support pause and resume, previous and next step, skip, and early termination with a confirmation styled like the app. Keep the timer, 3D view, and progress consistent across navigation actions.
 - Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
 - Show a summary at the end. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
 
@@ -75,7 +75,7 @@ Use the NetworkCheck palette and keep the 3D view prominent. Keep the branding r
 ### Mandatory UI Rules for Visual Simplicity
 
 - Show only the text needed for the current task. Omit greetings, subtitles, introductions, promotional text, feature descriptions, and decorative text blocks.
-- Use the **Crimp360** name and the PT and bouldering logo sparingly. Keep branding subordinate to the content and omit embellishments.
+- Use the **Crimp360** name and the PT and carabiner logo sparingly. Keep branding subordinate to the content and omit embellishments.
 - Avoid duplicate headings and labels. Use at most one screen title and only when it helps users orient themselves. Avoid repeating information across the header, cards, and content.
 - Use familiar icons for functional actions such as play, pause, back, next, Settings, and GitHub in the NetworkCheck style. Use a short label when an icon is ambiguous. Omit visible labels for self-explanatory icons and retain accessibility labels. Omit decorative icons, emoji, illustrations, badges, and arbitrary symbols.
 - Make the 3D model the main content and maximize the space for the model. Show controls where they are needed. Limit the workout view to the countdown, necessary status and grip information, progress, and controls, with each item shown once.
@@ -93,7 +93,7 @@ Work through the following tasks in order. Update each checkbox after completing
 - [x] Review the reference repositories and identify reusable model and Android components.
 - [x] Create a standalone Android project with its own app ID, build setup, and test structure.
 - [x] Implement the base layout, navigation, and restrained branding.
-- [x] Define and integrate the **Crimp360** app name and PT logo with a suitable bouldering icon for the launcher and splash assets.
+- [x] Define and integrate the **Crimp360** app name and PT logo with a gray carabiner for the launcher and splash assets.
 - [x] Transfer the Settings and GitHub menu bar from NetworkCheck.
 - [x] Transfer automatic and manual release checks and secure APK installation, using a separate release configuration.
 
@@ -136,10 +136,10 @@ Work through the following tasks in order. Update each checkbox after completing
 - [x] Verify the highlighted grip surfaces in both board positions.
 - [x] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
 - [x] Verify rendering and performance on Android phones and tablets.
-- [ ] Check the affected flows for visual simplicity with a short Pixel 5 smoke test. Watch animations at normal speed and capture Pixel 5 screenshots where useful.
+- [x] Check the affected flows for visual simplicity with a short Pixel 5 smoke test. Watch animations at normal speed and capture Pixel 5 screenshots where useful.
 - [ ] Verify that the logo, app name, and audio cues fit the restrained design.
 - [x] Test offline operation and update integrity. Verify that updates preserve training data.
-- [x] Write the README with a feature overview, screenshots, and build and installation instructions.
+- [x] Present the app features with screenshots in the README and put build instructions in [the development guide](docs/DEVELOPMENT.md).
 - [x] Prepare an installable APK and release build. Publish stable releases only after approval.
 
 ## Acceptance Criteria
@@ -149,5 +149,5 @@ A user can start **Crimp360** offline, create a custom plan, select the pocket t
 ## Assumptions and Open Details
 
 - Version 1 requires shared symmetrical grip and finger settings, added weight, grip technique, and JSON import and export.
-- The app name is **Crimp360**. Use the same PT logo style as the other apps and pair it with a suitable bouldering or climbing icon. Use English exclusively for app text, source code, comments, and documentation. Choose reasonable defaults for the minimum Android version, 3D technology, and navigation layout. The app is Android-only.
+- The app name is **Crimp360**. Use the same PT logo style as the other apps and pair it with a gray climbing carabiner. Use English exclusively for app text, source code, comments, and documentation. Choose reasonable defaults for the minimum Android version, 3D technology, and navigation layout. The app is Android-only.
 - Negative weight values for assistance and vibration are optional. Cloud sync, social features, and AI workout planning are outside the scope of version 1.

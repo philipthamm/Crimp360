@@ -77,7 +77,6 @@ internal data class Exercise(
     val duration get() = (hang.toLong() * repetitions + rest.toLong() * (repetitions - 1)) * sets +
         setRest.toLong() * (sets - 1)
     val holdCount get() = sets * repetitions
-    val description get() = "${grip.title} · ${technique.label} · ${weightLabel(weight)}"
     fun issue(): String? = when {
         !gripsAllow(grip, fingers, technique) -> "Choose a finger combination that fits this grip and technique."
         !weight.isFinite() || abs(weight) > 200.0 -> "Enter a weight from −200 to 200 kg."

@@ -1,13 +1,22 @@
 package com.philipthamm.crimp360
 
 import android.app.AlertDialog
+import android.app.Dialog
+import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -38,11 +47,15 @@ internal fun MainActivity.showWorkout() {
     render(Screen.WORKOUT, item.plan.name, useBoard = true) {
         if (wide) {
             addView(line().apply {
-                attachBoard(this, width = 0, weight = 1.15f)
+                addView(column().apply {
+                    attachBoard(this, height = 0, weight = 1f)
+                    addView(view.clockControls, LinearLayout.LayoutParams(-1, -2))
+                }, LinearLayout.LayoutParams(0, -1, 1.15f))
                 addView(view.controls, LinearLayout.LayoutParams(0, -2, 1f))
             }, LinearLayout.LayoutParams(-1, 0, 1f))
         } else {
             attachBoard(this, height = 0, weight = 1f)
+            addView(view.clockControls, LinearLayout.LayoutParams(-1, -2))
             addView(view.controls, LinearLayout.LayoutParams(-1, -2))
         }
     }
@@ -56,12 +69,31 @@ internal fun MainActivity.requestStop() {
     cue.stop()
     checkpoint(item)
     workoutScreen?.paint()
-    AlertDialog.Builder(this).setTitle("End workout?")
-        .setNegativeButton("Keep workout", null)
-        .setPositiveButton("End") { _, _ ->
+    val confirmation = Dialog(this)
+    confirmation.requestWindowFeature(Window.FEATURE_NO_TITLE)
+    val title = "End workout?"
+    confirmation.setTitle(title)
+    confirmation.setContentView(column().apply {
+        background = panel(BG, 24)
+        padding(20, 20)
+        addView(text(title, 24f, bold = true).apply { isAccessibilityHeading = true })
+        addView(button("Continue workout", primary = true) {
+            confirmation.dismiss()
+            workoutScreen?.continueWorkout()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+        addView(button("End workout") {
+            confirmation.dismiss()
             item.stop(now)
             finishWorkout(item)
-        }.show()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    })
+    confirmation.show()
+    confirmation.window?.apply {
+        setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        setLayout(dp(minOf(380, resources.configuration.screenWidthDp - 40)), -2)
+        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        setDimAmount(0.55f)
+    }
 }
 
 internal fun MainActivity.finishWorkout(item: Workout) {
@@ -86,18 +118,27 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private val handler = Handler(Looper.getMainLooper())
     private var lastCheckpoint = host.now
     private var lastStep: Step? = null
+    private var displayedExercise: Exercise? = null
     private val phase = host.text("", 18f, PAPER, bold = true).apply {
         gravity = Gravity.CENTER
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
-    private val timer = host.text("", 60f, PAPER, bold = true).apply {
+    private val timer = host.text("", 42f, PAPER, bold = true).apply {
         gravity = Gravity.CENTER
         fontFeatureSettings = "tnum"
         includeFontPadding = false
+        isSingleLine = true
+        padding(18, 0)
+        setAutoSizeTextTypeUniformWithConfiguration(18, 42, 1, TypedValue.COMPLEX_UNIT_SP)
+    }
+    private val phaseRing = PhaseRing(host)
+    private val countdown = FrameLayout(host).apply {
+        addView(phaseRing, FrameLayout.LayoutParams(-1, -1))
+        addView(timer, FrameLayout.LayoutParams(-1, -1))
     }
     private val position = host.text("", 16f, MUTED).apply { gravity = Gravity.CENTER }
-    private val info = host.text("", 15f, PAPER).apply { gravity = Gravity.CENTER }
-    private val fingers = host.text("", 13f, MUTED).apply { gravity = Gravity.CENTER }
+    private val nextGrip = host.text("Next grip", 13f, MUTED).apply { gravity = Gravity.CENTER }
+    private val properties = host.column()
     private val counts = host.text("", 14f, MUTED).apply { gravity = Gravity.CENTER }
     private val confirm = host.button("Board is ready", primary = true) {
         control { workout.confirmBoard(host.now) }
@@ -116,14 +157,22 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         progressTintList = ColorStateList.valueOf(MINT)
     }
 
+    val clockControls = host.column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(host.dp(12), host.dp(4), host.dp(12), 0)
+        addView(phase)
+        addView(countdown, LinearLayout.LayoutParams(host.dp(152), host.dp(152)).apply {
+            topMargin = host.dp(4)
+            bottomMargin = host.dp(8)
+        })
+    }
+
     val controls = host.column().apply {
         gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(host.dp(12), host.dp(4), host.dp(12), host.dp(8))
-        addView(phase)
-        addView(timer)
+        setPadding(host.dp(12), 0, host.dp(12), host.dp(8))
         addView(position)
-        addView(info)
-        addView(fingers)
+        addView(nextGrip)
+        addView(properties, LinearLayout.LayoutParams(-1, -2))
         addView(counts.apply { setPadding(0, host.dp(4), 0, 0) })
         addView(progress, LinearLayout.LayoutParams(-1, host.dp(12)))
         addView(confirm, LinearLayout.LayoutParams(-2, host.dp(52)))
@@ -169,6 +218,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
 
     fun close() = handler.removeCallbacks(beat)
 
+    fun continueWorkout() = control { workout.resume(host.now) }
+
     fun paint() {
         if (workout.finished) return
         val step = workout.current
@@ -180,12 +231,17 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             workout.isPaused -> "Paused"
             else -> workout.displayedPhase
         })
-        timer.visibility = if (needsBoard) View.GONE else View.VISIBLE
+        countdown.visibility = if (needsBoard) View.GONE else View.VISIBLE
         timer.setIfChanged(clock(workout.remaining.secondsUp().toLong()))
+        phaseRing.progress = workout.phaseProgress
         position.visibility = if (needsBoard) View.VISIBLE else View.GONE
         position.setIfChanged("Turn to ${exercise.grip.position.label.lowercase(Locale.ROOT)}")
-        info.setIfChanged((if (upcoming) "Next · " else "") + exercise.description)
-        fingers.setIfChanged(fingerLabel(exercise.fingers))
+        nextGrip.visibility = if (upcoming && !needsBoard) View.VISIBLE else View.GONE
+        if (displayedExercise != exercise) {
+            displayedExercise = exercise
+            properties.removeAllViews()
+            properties.addView(host.exerciseProperties(exercise))
+        }
         counts.setIfChanged("Set ${step.set}/${exercise.sets}   Rep ${step.repetition}/${exercise.repetitions}" +
             "   ·   ${workout.completed}/${workout.totalHolds} hangs")
         progress.progress = workout.progress
@@ -218,6 +274,38 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
 
     private fun TextView.setIfChanged(value: String) {
         if (text.toString() != value) text = value
+    }
+}
+
+private class PhaseRing(context: Context) : View(context) {
+    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = PANEL
+        style = Paint.Style.STROKE
+        strokeWidth = context.dp(6).toFloat()
+    }
+    private val arc = Paint(track).apply { color = MINT; strokeCap = Paint.Cap.ROUND }
+    private val bounds = RectF()
+
+    var progress = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val inset = track.strokeWidth / 2 + 1
+        bounds.set(inset, inset, w - inset, h - inset)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawOval(bounds, track)
+        if (progress > 0) canvas.drawArc(bounds, -90f, progress * 360f, false, arc)
     }
 }
 

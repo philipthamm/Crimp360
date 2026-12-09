@@ -299,7 +299,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
-    internal fun actionRow(label: String, detail: String? = null, action: () -> Unit): View = column().apply {
+    internal fun actionRow(label: String, detail: String? = null, action: () -> Unit): LinearLayout = column().apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(if (detail == null) 50 else 64)
         padding(8, 8)

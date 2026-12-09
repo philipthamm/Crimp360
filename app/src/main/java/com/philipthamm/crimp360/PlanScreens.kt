@@ -148,11 +148,20 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
         })
         for ((index, item) in plan.exercises.withIndex()) {
             addView(line().apply {
-                addView(actionRow(item.grip.title,
-                    "${item.technique.label} · ${item.sets} × ${item.repetitions} × ${item.hang}s · ${weightLabel(item.weight)}") {
+                addView(actionRow(item.grip.title) {
                     editorIndex = index
                     board.show(item.grip.position, item)
                     showExercise(index)
+                }.apply {
+                    val weight = weightLabel(item.weight)
+                    addView(line().apply {
+                        addView(exerciseFact(R.drawable.ic_technique, item.technique.label, "Technique, ${item.technique.label}"),
+                            LinearLayout.LayoutParams(0, -2, 1f))
+                        addView(exerciseFact(R.drawable.ic_weight, weight, "Weight, $weight"),
+                            LinearLayout.LayoutParams(0, -2, 1f))
+                    })
+                    addView(exerciseFact(R.drawable.ic_repeat, "${item.sets} × ${item.repetitions} × ${item.hang}s",
+                        "Sets, ${item.sets}. Repetitions, ${item.repetitions}. Seconds per hang, ${item.hang}"))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(button("More") { exerciseActions(index) }.apply {
                     contentDescription = "More options for exercise ${index + 1}"

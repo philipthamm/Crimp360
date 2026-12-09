@@ -55,6 +55,11 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     val current get() = steps[index]
     val exercise get() = plan.exercises[current.exercise]
     val remaining get() = leadIn ?: (current.seconds * 1000L - phaseMillis)
+    val phaseProgress: Float
+        get() {
+            val seconds = if (leadIn == null) current.seconds else PREP_SECONDS
+            return 1f - remaining / (seconds.coerceAtLeast(1) * 1000f)
+        }
     val displayedPhase get() = if (leadIn != null) "Resume in" else current.phase.label
     val needsBoard get() = board != exercise.grip.position
     val isPaused get() = paused

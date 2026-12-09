@@ -90,9 +90,8 @@ internal fun MainActivity.showDetails(session: Session) {
             val status = if (session.finished) "Completed" else "Ended early"
             addView(text("$status · ${clock(session.elapsed / 1000)} training · ${clock(session.holdMillis / 1000)} hanging", 15f))
             session.plan.exercises.forEachIndexed { index, exercise ->
-                addView(text(exercise.grip.title, 19f, PAPER, true).apply { setPadding(0, dp(18), 0, 0) })
-                addView(text("${exercise.grip.position.label} · ${exercise.technique.label} · ${weightLabel(exercise.weight)}", 15f))
-                addView(text(fingerLabel(exercise.fingers), 14f, MUTED))
+                addView(text(exercise.grip.position.label, 19f, PAPER, true).apply { setPadding(0, dp(18), 0, 0) })
+                addView(exerciseProperties(exercise))
                 val intervals = session.intervals.filter { it.exercise == index }
                 if (intervals.isEmpty()) {
                     addView(text("No hangs logged", 14f, MUTED).apply { padding(0, 4) })
