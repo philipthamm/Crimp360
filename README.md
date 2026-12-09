@@ -1,5 +1,7 @@
 # Crimp360
 
+> Crimp360 is developed independently of the hangboard manufacturer. The illustrations and 3D model are approximate representations of the original Captain Fingerwood 180.
+
 Guided hangboard training for the Captain Fingerwood 180 on Android. [Download for Android](https://github.com/philipthamm/Crimp360/releases)
 
 ## See where to grip
