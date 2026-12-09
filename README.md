@@ -29,7 +29,9 @@ Crimp360 stores plans, workouts, and settings on the device. Share or save one p
 
 ## Build and install
 
-Use Android SDK 35 and JDK 17 or 21. Crimp360 runs on Android 13 and later.
+Crimp360 runs on Android 13 and later. [Download the signed APK](https://github.com/philipthamm/Crimp360/releases/latest/download/Crimp360.apk).
+
+To build from source, use Android SDK 35 and JDK 17 or 21.
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
