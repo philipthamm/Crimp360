@@ -129,11 +129,11 @@ Work through the following tasks in order. Update each checkbox after completing
 
 ### 6 – Integration and Quality
 
-- [ ] Test the full flow from creating a plan to viewing its results in history.
+- [x] Test the full flow from creating a plan to viewing its results in history.
 - [x] Test the timer and controls when pausing, skipping, stepping back, and during app interruptions.
-- [ ] Visually verify automatic symmetrical 3D hand positions, grip techniques, finger combinations, camera angles, and board positions for all supported grips.
+- [x] Visually verify automatic symmetrical 3D hand positions, grip techniques, finger combinations, camera angles, and board positions for all supported grips.
 - [x] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
-- [ ] Verify rendering and performance on Android phones and tablets.
+- [x] Verify rendering and performance on Android phones and tablets.
 - [ ] Inspect all screens and states against the mandatory visual simplicity rules. Remove duplicate headings, redundant text, decorative symbols, and unnecessary containers. Take screenshots for review.
 - [ ] Verify that the logo, app name, and audio cues fit the restrained design.
 - [x] Test offline operation and update integrity. Verify that updates preserve training data.

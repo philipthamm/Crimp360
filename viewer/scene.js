@@ -141,6 +141,7 @@ if (renderer) {
   let dirty = true;
 
   controls.addEventListener('start', () => { cameraGoal = undefined; });
+  controls.addEventListener('change', () => { dirty = true; });
 
   function resize() {
     const { innerWidth: width, innerHeight: height } = window;

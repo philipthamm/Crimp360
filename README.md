@@ -8,6 +8,8 @@ Android hangboard training with interactive 3D grip visualization.
   <img src="docs/screenshots/workout.png" width="230" alt="Guided workout with the grip, countdown, and playback controls">
 </p>
 
+<img src="docs/screenshots/tablet.png" width="700" alt="Landscape tablet workout showing the deep-edge grip and countdown">
+
 ## Train
 
 Choose a plan on the home screen and tap play. Set the physical board to the position shown before confirming. The walkthrough advances through timed hangs and rests. Pause, step back or forward, skip a hang, or end the workout using the controls below the model. An Android interruption pauses training. If it interrupts a hang, the app restarts that hang after a countdown when you resume.
@@ -41,7 +43,7 @@ npm --prefix viewer ci
 npm --prefix viewer run build
 ```
 
-The build, Android lint, and 13 JVM tests pass. On an Android 14 phone emulator, the example finished offline and training data survived a restart, a JSON backup round trip through Android Files, and an APK upgrade signed with the same test key. Android rejected the APK signed with a different key. The update download and installation through GitHub Releases still require a published release for end-to-end testing.
+The build, Android lint, and 13 JVM tests pass. The example finished offline on Android 14 phone and tablet emulators. A new plan created on the tablet ran to completion and appeared in workout details. On the phone, training data survived a restart, a JSON backup round trip through Android Files, and an APK upgrade signed with the same test key. Android rejected the APK signed with a different key. Testing playback on a physical device and installing an update through GitHub Releases remain release checks.
 
 ## App updates
 
