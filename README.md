@@ -6,7 +6,7 @@ Guided hangboard training for the Captain Fingerwood 180 on Android. [Download f
 
 ## See where to grip
 
-Rotate the 3D hangboard to explore its pockets. During a workout, gold highlights show where to place your fingers. When you need to adjust the physical board, the model shows which way to turn it.
+Rotate the 3D hangboard to explore its pockets. Gold highlights show where to place your fingers, and the pockets pulse red while you hang. If a workout calls for a different board position, the model loops the adjustment during the next countdown.
 
 <p>
   <img src="docs/screenshots/home.png" width="230" alt="The full 3D hangboard on the Crimp360 start screen">
@@ -15,11 +15,11 @@ Rotate the 3D hangboard to explore its pockets. During a workout, gold highlight
 
 ## Build and follow a plan
 
-Start with the included example or build your own plan. Choose grips, fingers, technique and weight, then set hang and rest times. During training, the circular countdown and audio cues guide you through each phase. Pause, skip a hang or revisit a step from the workout controls.
+Start with the included example or build your own plan. Choose grips, fingers, technique and weight, then set warm-up, hang and rest times. The circular timer turns red while you hang and green while you rest. Pause, skip a hang or revisit a step from the workout controls. Finish every hang for a short confetti celebration before the summary.
 
 <p>
-  <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with grip selection and a live hangboard preview">
-  <img src="docs/screenshots/workout.png" width="230" alt="Guided workout with gold grip highlights, a circular countdown, and exercise icons">
+  <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with a live hangboard preview and warm-up duration">
+  <img src="docs/screenshots/workout.png" width="230" alt="Active hang with red grip highlights, a red circular timer, and exercise icons">
 </p>
 
 ## Review your training

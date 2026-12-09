@@ -204,6 +204,7 @@ private fun MainActivity.showExercise(index: Int) {
         }
     }
     val weight = number(initial.weight.toString(), signedDecimal = true)
+    val warmUp = number(initial.warmUp.toString())
     val hang = number(initial.hang.toString())
     val rest = number(initial.rest.toString())
     val reps = number(initial.repetitions.toString())
@@ -219,6 +220,7 @@ private fun MainActivity.showExercise(index: Int) {
             addView(line().apply { group.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) } })
         }
         labeled("Added weight (kg)", weight)
+        labeled("Warm-up (seconds)", warmUp)
         addView(line().apply {
             addView(column().apply { labeled("Hang (seconds)", hang) }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(column().apply { labeled("Rest (seconds)", rest) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -241,6 +243,7 @@ private fun MainActivity.showExercise(index: Int) {
     fun apply() {
         val edited = selection().copy(
             weight = weight.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN,
+            warmUp = if (warmUp.text.isBlank()) 0 else warmUp.integer(),
             hang = hang.integer(), rest = rest.integer(), repetitions = reps.integer(),
             sets = sets.integer(), setRest = setRest.integer(),
         )

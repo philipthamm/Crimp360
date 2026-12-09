@@ -73,7 +73,9 @@ internal data class Exercise(
     val repetitions: Int = 3,
     val sets: Int = 2,
     val setRest: Int = 60,
+    val warmUp: Int = 0,
 ) {
+    val preparationSeconds get() = if (warmUp == 0) PREP_SECONDS else warmUp
     val duration get() = (hang.toLong() * repetitions + rest.toLong() * (repetitions - 1)) * sets +
         setRest.toLong() * (sets - 1)
     val holdCount get() = sets * repetitions
@@ -81,6 +83,7 @@ internal data class Exercise(
         !gripsAllow(grip, fingers, technique) -> "Choose a finger combination that fits this grip and technique."
         !weight.isFinite() || abs(weight) > 200.0 -> "Enter a weight from −200 to 200 kg."
         hang !in 1..600 -> "Enter a hang time from 1 to 600 seconds."
+        warmUp !in 0..1800 -> "Enter a warm-up time from 0 to 1800 seconds."
         rest !in 0..1800 || setRest !in 0..1800 -> "Enter rest times from 0 to 1800 seconds."
         repetitions !in 1..50 || sets !in 1..20 -> "Enter 1–50 repetitions and 1–20 sets."
         else -> null
@@ -90,7 +93,7 @@ internal data class Exercise(
 internal fun newId() = UUID.randomUUID().toString()
 
 internal data class Plan(val id: String = newId(), val name: String, val exercises: List<Exercise>) {
-    val duration get() = exercises.sumOf { it.duration + PREP_SECONDS }
+    val duration get() = exercises.sumOf { it.duration + it.preparationSeconds }
     fun issue(): String? = when {
         name.isBlank() || name.length > MAX_NAME -> "Enter a plan name of up to $MAX_NAME characters."
         exercises.isEmpty() || exercises.size > MAX_EXERCISES -> "A plan needs 1–$MAX_EXERCISES exercises."
@@ -221,12 +224,12 @@ internal object TrainingJson {
     private fun exerciseObject(item: Exercise) = JSONObject().put("grip", item.grip.name)
         .put("fingers", item.fingers).put("technique", item.technique.name).put("weight", item.weight)
         .put("hang", item.hang).put("rest", item.rest).put("repetitions", item.repetitions)
-        .put("sets", item.sets).put("setRest", item.setRest)
+        .put("sets", item.sets).put("setRest", item.setRest).put("warmUp", item.warmUp)
 
     private fun exercise(json: JSONObject) = Exercise(
         Grip.valueOf(json.string("grip")), json.int("fingers"), Technique.valueOf(json.string("technique")),
         json.number("weight").toDouble(), json.int("hang"), json.int("rest"), json.int("repetitions"),
-        json.int("sets"), json.int("setRest"),
+        json.int("sets"), json.int("setRest"), warmUp = if (json.has("warmUp")) json.int("warmUp") else 0,
     )
 
     private fun sessionObject(session: Session) = JSONObject().put("id", session.id)

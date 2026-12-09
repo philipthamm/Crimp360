@@ -140,7 +140,7 @@ class MainActivity : Activity() {
     }
 
     internal fun render(
-        view: Screen, title: String, back: (() -> Unit)? = null, useBoard: Boolean = false,
+        view: Screen, title: String?, back: (() -> Unit)? = null, useBoard: Boolean = false,
         actions: (LinearLayout.() -> Unit)? = null, content: LinearLayout.() -> Unit,
     ) {
         if (displayedBoard && !useBoard) board.setActive(false)
@@ -155,7 +155,7 @@ class MainActivity : Activity() {
             target.setPadding(system.left, system.top, system.right, maxOf(system.bottom, keyboard.bottom))
             insets
         }
-        root.addView(line().apply {
+        if (title != null) root.addView(line().apply {
             setPadding(dp(20), dp(16), dp(20), 0)
             if (back != null) {
                 addView(iconButton(R.drawable.ic_back, "Back", back))

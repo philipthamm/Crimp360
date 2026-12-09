@@ -6,19 +6,20 @@ internal const val ZERO_CUE_MILLIS = 1000
 
 internal enum class Phase(val label: String) {
     PREPARE("Get ready"), HOLD("Hang"), REST("Rest"), SET_REST("Set rest"),
-    TRANSITION("Next exercise"), CHANGE("Set the board");
+    TRANSITION("Next exercise"), WARM_UP("Warm-up"), CHANGE("Set the board");
 }
 
 internal data class Step(val phase: Phase, val seconds: Int, val exercise: Int, val set: Int, val repetition: Int)
 
 internal fun Plan.steps(): List<Step> = buildList {
-    var position: Position? = null
+    add(Step(Phase.CHANGE, 0, 0, 1, 1))
     exercises.forEachIndexed { index, exercise ->
-        if (position != exercise.grip.position) {
-            add(Step(Phase.CHANGE, 0, index, 1, 1))
-            position = exercise.grip.position
+        val preparation = when {
+            exercise.warmUp > 0 -> Phase.WARM_UP
+            index == 0 -> Phase.PREPARE
+            else -> Phase.TRANSITION
         }
-        add(Step(if (index == 0) Phase.PREPARE else Phase.TRANSITION, PREP_SECONDS, index, 1, 1))
+        add(Step(preparation, exercise.preparationSeconds, index, 1, 1))
         for (set in 1..exercise.sets) {
             for (rep in 1..exercise.repetitions) {
                 add(Step(Phase.HOLD, exercise.hang, index, set, rep))
@@ -61,12 +62,13 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
             return 1f - remaining / (seconds.coerceAtLeast(1) * 1000f)
         }
     val displayedPhase get() = if (leadIn != null) "Resume in" else current.phase.label
-    val needsBoard get() = board != exercise.grip.position
+    val needsBoard get() = board == null
+    val adjustingBoard get() = board != null && board != exercise.grip.position
     val isPaused get() = paused
     val isHolding get() = current.phase == Phase.HOLD && leadIn == null && zeroRemaining == 0L
     val completed get() = results.values.count { it.outcome == Outcome.COMPLETE }
     val totalHolds get() = holdIndices.size
-    val canBack get() = index > 0
+    val canBack get() = index > 1
     val canSkip get() = holdIndices.any { it >= index }
     val progress get() = if (finished && !aborted) 100 else index * 100 / steps.size
 
@@ -83,9 +85,11 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
             zeroRemaining = (zeroRemaining - delta).coerceAtLeast(0)
             if (zeroRemaining == 0L) {
                 if (leadIn != null) {
+                    board = exercise.grip.position
                     leadIn = null
                     lastCue = null
                 } else {
+                    if (steps.getOrNull(index + 1)?.phase == Phase.HOLD) board = exercise.grip.position
                     move(index + 1)
                 }
             }
@@ -107,8 +111,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         if (finished || !needsBoard) return
         board = exercise.grip.position
         lastTime = now
-        if (current.phase == Phase.CHANGE) move(index + 1)
-        leadInIfHolding()
+        move(index + 1)
     }
 
     fun pause(now: Long, interrupted: Boolean = false) {
@@ -138,8 +141,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         if (finished || !canBack) return
         pause(now)
         if (current.phase == Phase.HOLD && phaseMillis > 0) record(index, Outcome.ABORTED, phaseMillis)
-        val prior = (index - 1 downTo 0).firstOrNull { steps[it].phase != Phase.CHANGE } ?: 0
-        move(prior, forward = false)
+        move(index - 1)
         leadInIfHolding()
     }
 
@@ -181,7 +183,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         return Session(id, plan, started, elapsed, finished && !aborted, intervals.toSortedMap().values.toList())
     }
 
-    private fun move(target: Int, forward: Boolean = true) {
+    private fun move(target: Int) {
         phaseMillis = 0
         leadIn = null
         zeroRemaining = 0
@@ -191,7 +193,6 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
             return
         }
         index = target
-        if (forward && current.phase == Phase.CHANGE && !needsBoard) index++
     }
 
     private fun leadInIfHolding() {

@@ -29,12 +29,15 @@ stage.add(new HemisphereLight(0xfff8ec, 0xc3b5a2, 2.3));
 light(0xfff3dc, 2.6, -1.2, 1.5, 2);
 light(0xe4eeff, 1.15, 1, 0.1, 0.5);
 
+const gripGold = new Color(0xe9b84a);
+const gripRed = new Color(0xdb3442);
 const highlight = {
   gripBounds: { value: new Vector4() },
   gripFace: { value: 1 },
   gripDepth: { value: 0.029 },
   gripGlow: { value: 0 },
-  gripGold: { value: new Color(0xe9b84a) },
+  gripTint: { value: gripGold },
+  gripPulse: { value: 1 },
 };
 
 function colorGripSurfaces(board) {
@@ -50,8 +53,8 @@ function colorGripSurfaces(board) {
           varying vec3 vGripPosition;
           varying float vGripNormalZ;
           uniform vec4 gripBounds;
-          uniform float gripFace, gripDepth, gripGlow;
-          uniform vec3 gripGold;`)
+          uniform float gripFace, gripDepth, gripGlow, gripPulse;
+          uniform vec3 gripTint;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float x = abs(vGripPosition.x);
           float y = vGripPosition.y * gripFace;
@@ -60,7 +63,7 @@ function colorGripSurfaces(board) {
                        * step(gripBounds.z, y) * step(y, gripBounds.w);
           float facing = step(-0.15, vGripNormalZ * gripFace) * step(-0.004, z);
           float recess = facing * (1.0 - smoothstep(gripDepth - 0.002, gripDepth, z));
-          diffuseColor.rgb = mix(diffuseColor.rgb, gripGold, gripGlow * inside * recess);`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, gripTint, gripGlow * gripPulse * inside * recess);`);
     };
   });
 }
@@ -87,6 +90,9 @@ if (renderer) {
   let action;
   let mixer;
   let animationTime;
+  let rollTime = 0;
+  let wasLooping = false;
+  let pulseTime = 0;
   let lastPose;
   let litGrip;
   let interaction = false;
@@ -146,11 +152,11 @@ if (renderer) {
     dirty = true;
   }, undefined, () => { status.textContent = 'The bundled hangboard could not be loaded.'; });
 
-  function updateHighlight(pose, rolling, delta) {
+  function updateHighlight(pose, rolling, delta, reduce) {
     const grip = rolling ? null : pose.grip;
     const key = grip ? `${pose.deep},${grip.x},${grip.inset}` : null;
     const strength = highlight.gripGlow;
-    const fade = reducedMotion.matches ? 1 : delta * 5;
+    const fade = reduce ? 1 : delta * 5;
     const before = strength.value;
     if (key !== litGrip) {
       strength.value = rolling ? 0 : Math.max(0, strength.value - fade);
@@ -168,14 +174,23 @@ if (renderer) {
     }
     if (key && key === litGrip) strength.value = Math.min(1, strength.value + fade);
     if (before !== strength.value) dirty = true;
+
+    const tint = pose.hanging ? gripRed : gripGold;
+    if (pose.hanging) pulseTime += delta;
+    const pulse = pose.hanging && !reduce ? 0.78 + 0.22 * Math.cos(pulseTime * Math.PI * 1.5) : 1;
+    if (highlight.gripTint.value !== tint || highlight.gripPulse.value !== pulse) {
+      highlight.gripTint.value = tint;
+      highlight.gripPulse.value = pulse;
+      dirty = true;
+    }
   }
 
-  function moveModel(pose, now, delta) {
+  function moveModel(pose, now, delta, reduce) {
     if (interaction || now < resumeMotionAt) return false;
     const rotation = model.rotation;
     const previousX = rotation.x;
     const previousY = rotation.y;
-    const animate = !reducedMotion.matches;
+    const animate = !reduce;
     if (animate && pose.grip) sway += delta;
     const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * 0.15 : 0;
     const tilt = animate && pose.grip ? Math.sin(sway * 0.57 + 0.8) * 0.035 : 0;
@@ -194,27 +209,43 @@ if (renderer) {
       const pose = requested;
       const duration = action.getClip().duration;
       const target = pose.deep ? duration : 0;
+      const reduce = pose.reducedMotion || reducedMotion.matches;
+      const looping = pose.loopAdjustment && !reduce;
       if (pose !== lastPose) {
         if (lastPose?.autoRotate && !pose.autoRotate) resumeMotionAt = 0;
         const samePositionDemo = pose.grip && pose.demonstration > (lastPose?.demonstration ?? 0) &&
           (animationTime === undefined || animationTime === target);
-        if (samePositionDemo && !reducedMotion.matches) animationTime = duration - target;
+        if (samePositionDemo && !reduce) animationTime = duration - target;
         if (animationTime === undefined) animationTime = target;
-        frame(pose);
+        if (pose.hanging && !lastPose?.hanging) pulseTime = 0;
+        if (pose.deep !== lastPose?.deep) rollTime = 0;
+        if (!lastPose || pose.deep !== lastPose.deep || pose.autoRotate !== lastPose.autoRotate ||
+            pose.grip?.x !== lastPose.grip?.x || pose.grip?.inset !== lastPose.grip?.inset) frame(pose);
         lastPose = pose;
         action.time = animationTime;
         mixer.update(0);
         dirty = true;
       }
       const change = target - animationTime;
-      if (change) {
-        animationTime = Math.abs(change) <= delta ? target : animationTime + Math.sign(change) * delta;
+      let nextTime = animationTime;
+      if (looping) {
+        if (!wasLooping) rollTime = 0;
+        nextTime = MathUtils.lerp(duration - target, target, Math.min(1, rollTime / duration));
+        rollTime = (rollTime + delta) % (duration + 0.65);
+      } else if (reduce || wasLooping || Math.abs(change) <= delta) {
+        nextTime = target;
+      } else {
+        nextTime += Math.sign(change) * delta;
+      }
+      wasLooping = looping;
+      if (animationTime !== nextTime) {
+        animationTime = nextTime;
         action.time = animationTime;
         mixer.update(0);
         dirty = true;
       }
-      updateHighlight(pose, animationTime !== target, delta);
-      ambient = moveModel(pose, now, delta);
+      updateHighlight(pose, animationTime !== target, delta, reduce);
+      ambient = moveModel(pose, now, delta, reduce);
     }
     if (cameraGoal) {
       dirty = true;

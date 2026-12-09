@@ -93,25 +93,62 @@ class WorkoutTest {
     }
 
     @Test
-    fun changingBoardOrientationRequiresConfirmationInBothDirections() {
-        val deep = exercise.copy(grip = Grip.OUTER_30, repetitions = 1)
-        val workout = Workout(plan.copy(exercises = listOf(exercise.copy(repetitions = 1), deep)), 1, 0)
+    fun customWarmUpsAndDefaultCountdownAllowBoardChangesInBothDirections() {
+        val short = exercise.copy(repetitions = 1)
+        val deep = short.copy(grip = Grip.OUTER_30, warmUp = 7)
+        val varied = plan.copy(exercises = listOf(short.copy(warmUp = 3), deep, short))
+        assertEquals(27L, varied.duration)
+        val workout = Workout(varied, 1, 0)
         workout.confirmBoard(0)
-        workout.tick(5000)
-        workout.tick(6000)
-        workout.tick(10000)
-        workout.tick(11000)
-        assertTrue(workout.needsBoard)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
+        assertEquals(3000L, workout.remaining)
+        assertFalse(workout.adjustingBoard)
+        listOf(3000L, 4000L, 8000L, 9000L).forEach { workout.tick(it) }
+        assertFalse(workout.needsBoard)
+        assertTrue(workout.adjustingBoard)
         assertEquals(Position.DEEP, workout.exercise.grip.position)
-        workout.confirmBoard(12000)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
+        assertEquals(7000L, workout.remaining)
+        workout.tick(16000)
+        assertTrue(workout.adjustingBoard)
+        workout.tick(17000)
+        assertEquals(Phase.HOLD, workout.current.phase)
+        assertFalse(workout.adjustingBoard)
+        workout.tick(21000)
+        workout.tick(22000)
+        assertFalse(workout.needsBoard)
+        assertTrue(workout.adjustingBoard)
+        assertEquals(Position.SHORT, workout.exercise.grip.position)
         assertEquals(Phase.TRANSITION, workout.current.phase)
-        workout.previous(13000)
-        assertTrue(workout.needsBoard)
+        assertEquals(5000L, workout.remaining)
+        listOf(27000L, 28000L, 32000L, 33000L).forEach { workout.tick(it) }
+        assertFalse(workout.adjustingBoard)
+        assertTrue(workout.finished)
+        assertEquals(3, workout.completed)
+        assertEquals(varied.duration * 1000, workout.snapshot().elapsed)
+    }
+
+    @Test
+    fun steppingBackAcrossABoardChangeUsesTheResumeCountdown() {
+        val short = exercise.copy(repetitions = 1)
+        val deep = short.copy(grip = Grip.OUTER_30)
+        val workout = Workout(plan.copy(exercises = listOf(short, deep)), 1, 0)
+        workout.confirmBoard(0)
+        listOf(5000L, 6000L, 10000L, 11000L, 16000L, 17000L).forEach { workout.tick(it) }
+        assertFalse(workout.adjustingBoard)
+        workout.previous(17500)
+        workout.previous(17500)
         assertEquals(Position.SHORT, workout.exercise.grip.position)
         assertEquals(Phase.HOLD, workout.current.phase)
-        workout.confirmBoard(14000)
+        assertFalse(workout.needsBoard)
+        assertTrue(workout.adjustingBoard)
         assertTrue(workout.isPaused)
         assertEquals("Resume in", workout.displayedPhase)
+        workout.resume(18000)
+        workout.tick(23000)
+        workout.tick(24000)
+        assertFalse(workout.adjustingBoard)
+        assertTrue(workout.isHolding)
     }
 
     @Test

@@ -2,9 +2,10 @@ package com.philipthamm.crimp360
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
 
 class TrainingJsonTest {
-    private val exercise = Exercise(grip = Grip.OUTER_20, weight = -2.5, sets = 1, repetitions = 2)
+    private val exercise = Exercise(grip = Grip.OUTER_20, weight = -2.5, sets = 1, repetitions = 2, warmUp = 12)
     private val plan = Plan(name = "Original", exercises = listOf(exercise))
     private val history = Session(newId(), plan, 123, 13000, false, listOf(
         Interval(0, 1, 1, 7000, Outcome.COMPLETE),
@@ -23,13 +24,23 @@ class TrainingJsonTest {
     }
 
     @Test
+    fun olderPlansUseTheDefaultCountdown() {
+        val oldPlan = JSONObject(TrainingJson.encodePlan(plan))
+        oldPlan.getJSONObject("plan").getJSONArray("exercises").getJSONObject(0).remove("warmUp")
+        val oldExercise = TrainingJson.decodeBackup(oldPlan.toString()).plans.single().exercises.single()
+        assertEquals(0, oldExercise.warmUp)
+        assertEquals(PREP_SECONDS, oldExercise.preparationSeconds)
+    }
+
+    @Test
     fun invalidAndOutOfRangeImportsAreRejectedWithoutMutatingData() {
         val valid = TrainingJson.encodePlan(plan)
         val wrongVersion = valid.replace("\"formatVersion\": 1", "\"formatVersion\": 2")
         val invalidGrip = valid.replace("OUTER_20", "CENTER_22")
         val wrongType = valid.replace("\"fingers\": 15", "\"fingers\": \"15\"")
         val nonInteger = valid.replace("\"hang\": 7", "\"hang\": 7.2")
-        listOf(wrongVersion, invalidGrip, wrongType, nonInteger, valid + "{}", "{").forEach {
+        val invalidWarmUp = valid.replace("\"warmUp\": 12", "\"warmUp\": 1801")
+        listOf(wrongVersion, invalidGrip, wrongType, nonInteger, invalidWarmUp, valid + "{}", "{").forEach {
             assertTrue(runCatching { TrainingJson.decodeBackup(it) }.isFailure)
         }
         assertEquals("Renamed", library.plans.single().name)
