@@ -1,146 +1,151 @@
-# Crimp360 – Implementierungsplan
+# Crimp360 Implementation Plan
 
-## Ziel
+## Goal
 
-Entwickle die eigenständige Android-App **Crimp360** für geführtes Hangboard-Training. Das zentrale Element ist ein interaktives 3D-Modell des vorhandenen Captain Fingerwood 180. Die App führt automatisch durch frei konfigurierbare Trainingspläne und zeigt die vom Plan definierte, symmetrische Griff- und Fingerposition mit stilisierten 3D-Händen. Trainingsdaten und Einstellungen bleiben lokal. Keine Benutzerkonten, Cloud, Web-App oder iOS-Version.
+Develop **Crimp360**, a standalone Android app for guided hangboard training. The centerpiece is an interactive 3D model of the existing Captain Fingerwood 180. The app automatically guides users through configurable training plans and uses stylized 3D hands to show the symmetrical grip and finger positions specified by the plan. Training data and settings stay on the device. The project is Android-only and excludes user accounts, cloud services, and web apps.
 
-## Vorhandene Referenzen
+## Existing References
 
-- Hangboard: https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180 (vorhandenes Modell, inklusive Animation der beiden Stellungen). Vorhandene Geometrie, Materialien und Animationen wiederverwenden; nicht neu modellieren. Modell lokal mit der App ausliefern, keinen Zugriff auf das private Repository zur Laufzeit voraussetzen.
-- Android-App als UI- und Update-Referenz: https://github.com/philipthamm/NetworkCheck
-- Dort insbesondere `AppUpdates.kt`, `ReleaseUpdate.kt`, `MainActivity.kt`, `HomeScreen.kt` und die README untersuchen. Die obere rechte Menüleiste mit Settings links vom GitHub-Icon, Versionsanzeige, Update-Markierung und Update-Funktion möglichst identisch übernehmen. Links, Paketname, Signierung und Release-Konfiguration für die neue App anpassen.
+- Reuse the existing model, geometry, materials, and animation for both board positions. Bundle the model locally with the app so it works without runtime access to the private repository. The repository owner has approved including the model, materials, and animations in the public Crimp360 repository and app. [Captain Fingerwood 180 model](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180)
+- Use NetworkCheck as the Android UI and update reference. [NetworkCheck repository](https://github.com/philipthamm/NetworkCheck)
+- Review `AppUpdates.kt`, `ReleaseUpdate.kt`, `MainActivity.kt`, `HomeScreen.kt`, and the README. Match the top-right menu bar as closely as possible, including the Settings icon to the left of the GitHub icon, the version display, the update indicator, and the update function. Adapt links, package name, signing, and release configuration for Crimp360.
 
-## Bedienkonzept
+## User Experience
 
-### Hauptansicht
+### Main View
 
-- Möglichst bildschirmfüllendes, frei dreh- und zoombares 3D-Modell.
-- Training auswählen und direkt starten; letzter verwendeter Plan leicht erreichbar.
-- Zugang zu Trainingsplänen und Historie, ohne die Modellansicht mit Menüs zu überladen.
-- Oben rechts Settings- und GitHub-Icon wie bei NetworkCheck.
-- App-Name: **Crimp360**. Logo: PT-Logo im Stil der anderen Apps, kombiniert mit einem passenden Boulder-/Kletter-Icon. Das Logo soll schlicht, klar und konsistent mit den vorhandenen PT-Apps wirken.
+- Give the freely rotatable and zoomable 3D model as much of the screen as possible.
+- Let users select and start a workout directly, with easy access to the last-used plan.
+- Provide access to training plans and history while keeping the model view uncluttered.
+- Place the Settings and GitHub icons in the top-right corner as in NetworkCheck.
+- Use **Crimp360** as the app name. Combine the PT logo from the other apps with a suitable bouldering or climbing icon. Keep the logo simple, clear, and consistent with existing PT apps.
 
-### 3D-Visualisierung
+### 3D Visualization
 
-- Heller, minimalistischer Stil; Holzoptik des vorhandenen Modells beibehalten.
-- Linke und rechte Hand als einfache, stilisierte 3D-Modelle, nicht fotorealistisch. Finger einzeln positionierbar, unbenutzte Finger plausibel außerhalb der Grifffläche. Beide Hände verwenden dieselbe Griffmuldenart bzw. -tiefe, Fingerkombination und Grifftechnik; ihre Positionen werden automatisch spiegelbildlich an den passenden Griffen des Boards gesetzt.
-- Griffe des realen Boards eindeutig identifizieren und nach Griffmuldenart bzw. -tiefe zu symmetrischen Griffpaaren zusammenfassen. Für jedes Griffpaar geeignete Kontaktpunkte, Board-Stellung und Kameraperspektiven definieren. Nur tatsächlich vorhandene und überprüfte Grifftiefen anbieten.
-- Beide Hangboard-Stellungen im Modell berücksichtigen, sofern sie für unterschiedliche Griffe relevant sind. Die App zeigt einen notwendigen physischen Stellungswechsel vor dem nächsten Halten an und wartet bei Bedarf auf Bestätigung.
-- In der Trainingsansicht automatische, weiche Kamerafahrten: beide Hände und alle verwendeten Finger gut sichtbar halten. Keine verdeckten Kontaktpunkte oder offensichtlich durch das Holz laufenden Finger.
-- Trainingsplaneditor nutzt dasselbe 3D-Modell und dieselben Griffdefinitionen wie das Training.
-- Weitere Hangboard-Modelle sollen später durch eigene Modell- und Griffdefinitionen ergänzt werden können. In Version 1 ausschließlich Captain Fingerwood 180.
+- Use a light, minimalist style and preserve the wood appearance of the existing model.
+- Use simple, stylized 3D models for the left and right hands. Position fingers individually and place unused fingers plausibly outside the grip surface. Both hands use the same pocket type or depth, finger combination, and grip technique. The app automatically mirrors the hand positions on the corresponding grips.
+- Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
+- Support both board positions in the model where they affect the available grips. Before the next hang, show any required physical board adjustment and wait for confirmation when needed.
+- Use smooth, automatic camera moves in the workout view. Keep both hands and all active fingers visible, with clear contact points and fingers that stay outside the wood.
+- Use the same 3D model and grip definitions in the training plan editor and workout view.
+- Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerwood 180.
 
-### Trainingsplaneditor
+### Training Plan Editor
 
-- Liste vorhandener Trainingspläne; erstellen, benennen, duplizieren, bearbeiten und löschen.
-- Ein Plan besteht aus geordneten Übungen. Übungen können eingefügt, verschoben, dupliziert und gelöscht werden.
-- Je Übung: Griffmuldenart bzw. -tiefe, aktive Finger (Daumen, Zeige-, Mittel-, Ring- und kleiner Finger), Griffart bzw. Grifftechnik (z. B. Open Hand, Half Crimp, Full Crimp), Zusatzgewicht in kg (0 = Körpergewicht; optional negative Werte zur Kennzeichnung einer Entlastung), Haltezeit, Pausenzeit, Wiederholungen, Sätze und Satzpause. Alle Griff- und Fingerparameter gelten gemeinsam für beide Hände. Keine getrennte Handkonfiguration und keine einhändigen Übungen in Version 1.
-- Griffmuldenart bzw. -tiefe einmal auswählen, wahlweise direkt am 3D-Modell oder aus einer kompakten Auswahl. Die Fingerkombination und Grifftechnik ebenfalls nur einmal festlegen. Die App bestimmt automatisch das entsprechende linke und rechte Griffpaar und positioniert beide 3D-Hände passend. Änderungen sofort am Modell anzeigen. Keine manuelle Positionierung einzelner Hände erforderlich.
-- Ungültige Kombinationen und Zeitwerte erkennen; nicht jede beliebige Fingerkombination als anatomisch passende Haltung darstellen. Gesamtdauer vor dem Start berechnen.
-- Mindestens ein editierbarer Beispielplan zur Demonstration der App, ohne individuelle Trainingsempfehlung.
-- Zusatzgewicht und Grifftechnik sind feste Bestandteile des Editors. Eine individuelle Übungsbeschreibung ist optional und keine Voraussetzung für Version 1.
+- List existing training plans and let users create, name, duplicate, edit, and delete them.
+- A plan consists of an ordered list of exercises. Let users insert, move, duplicate, and delete exercises.
+- Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in kg (0 means body weight, with optional negative values for assistance), hang duration, rest duration, repetitions, sets, and rest between sets. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
+- Let users select the pocket type or depth once, either on the 3D model or from a compact selector. Let users select the finger combination and grip technique once as well. Automatically identify the left and right grips and position both 3D hands. Show changes immediately on the model. The user does not need to position each hand manually.
+- Detect invalid combinations and time values. Display only anatomically plausible finger combinations. Calculate the total duration before the workout starts.
+- Include at least one editable example plan to demonstrate the app. The example is not an individualized training recommendation.
+- Added weight and grip technique are mandatory editor fields. An exercise description is optional for version 1.
 
-### Geführtes Training
+### Guided Workout
 
-- Plan wählen und starten. Vorbereitungscountdown, Haltephase, Wiederholungspausen, Satzpausen und Übungswechsel vollständig automatisch ausführen.
-- Aktuelle Phase, verbleibende Zeit, Satz/Wiederholung, aktueller Griff, Grifftechnik, Zusatzgewicht und Trainingsfortschritt jederzeit anzeigen. Countdown auch aus Abstand gut lesbar.
-- Während der Pause kommende Griffposition und gegebenenfalls nötigen Stellungswechsel anzeigen.
-- Eindeutige akustische Signale mit angenehmem, weichem Toncharakter, kein schrilles Fiepen. In den letzten 3 Sekunden vor Phasenende jeweils ein kurzer Piepton pro Sekunde; bei 0 Sekunden ein längerer, klar unterscheidbarer Beep. Dieses Verhalten mindestens für Haltephasen und relevante Countdowns verwenden. Ton abschaltbar; optional Vibration.
-- Pause/Fortsetzen, vorheriger/nächster Schritt, Überspringen und vorzeitiges Beenden. Navigation muss Timer, 3D-Ansicht und Fortschritt konsistent aktualisieren.
-- Display während des Trainings eingeschaltet lassen. Bei Unterbrechung durch Android keine unbemerkte Fortsetzung eines aktiven Halteintervalls; beim Zurückkehren einen klaren Zustand anzeigen.
-- Am Ende Zusammenfassung anzeigen. Abgebrochene und übersprungene Intervalle nicht als erfolgreich absolviert werten.
+- Let users choose and start a plan. Automatically run the preparation countdown, hangs, rests between repetitions, rests between sets, and exercise transitions.
+- Always show the current phase, remaining time, set and repetition, current grip, grip technique, added weight, and workout progress. Make the countdown legible from a distance.
+- During rest, show the next grip and any required board adjustment.
+- Use distinct, soft audio cues. Play a short tone each second for the last three seconds before the end of a phase, then a longer, clearly distinguishable tone at zero. Apply this at least to hangs and relevant countdowns. Let users mute the tones. Vibration is optional.
+- Support pause and resume, previous and next step, skip, and early termination. Keep the timer, 3D view, and progress consistent across navigation actions.
+- Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
+- Show a summary at the end. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
 
-### Historie und Statistik
+### History and Statistics
 
-- Training mit Datum, Planname, tatsächlicher Trainingsdauer, absolvierten Übungen, Wiederholungen, Haltezeiten, Griffmuldenart/-tiefe, Fingerkombination, Grifftechnik und verwendetem Zusatzgewicht lokal protokollieren.
-- Abgeschlossene und abgebrochene Einheiten unterscheiden, übersprungene Schritte erfassen. Historische Daten behalten, wenn ein Plan später geändert oder gelöscht wird.
-- Trainingskalender, chronologische Historie und Detailansicht einzelner Einheiten.
-- Statistik über Trainingshäufigkeit, kumulierte Haltezeit, Trainingsdauer sowie Entwicklung des Zusatzgewichts je Plan, Griffmuldenart/-tiefe und Grifftechnik. Nur vergleichbare Griff- und Fingerkombinationen gegenüberstellen. Zeitdaten sind keine direkte Kraftmessung.
-- Lokale Daten bleiben nach Neustart und App-Update erhalten. JSON-Import und -Export für einzelne Trainingspläne sowie für die gesamte Plan- und Trainingshistorie sind Pflichtfunktionen. Dateien lokal über Android auswählen, speichern oder teilen. Formatversion und Inhalte beim Import prüfen; bestehende Daten nicht ohne Bestätigung überschreiben, Duplikate nachvollziehbar behandeln. Import und Export funktionieren offline, ohne Benutzerkonto oder Cloud.
+- Record workouts locally with their date, plan name, actual duration, completed exercises, repetitions, hang times, pocket type or depth, finger combination, grip technique, and added weight.
+- Distinguish completed and aborted workouts and record skipped steps. Preserve history even if a plan changes or is deleted.
+- Provide a training calendar, chronological history, and a detail view for each workout.
+- Show training frequency, cumulative hang time, workout duration, and trends in added weight by plan, pocket type or depth, and grip technique. Compare only equivalent grip and finger combinations. Time data does not directly measure strength.
+- Preserve local data across restarts and app updates. Support JSON import and export for individual plans and for the complete collection of plans and training history. Use Android to pick, save, and share local files. Validate the format version and contents on import, require confirmation before overwriting existing data, and handle duplicates transparently. Import and export must work offline without an account or cloud service.
 
-### Einstellungen und Updates
+### Settings and Updates
 
-- Einstellungen und GitHub-Icon optisch und funktional an NetworkCheck angleichen.
-- Aktuelle App-Version, automatische Update-Prüfung beim Start, Update-Hinweis am GitHub-Icon, manuelle Prüfung und konfigurierbare automatische Downloads gemäß Vorlage.
-- Signierte Releases und Integritätsprüfung vor Installation aus der Vorlage übernehmen; reguläre Android-Installationsfreigaben respektieren. Ein Update darf kein laufendes Training unterbrechen.
-- Training und Historie funktionieren ohne Internet. Netzwerk nur für ausdrücklich vorgesehene Funktionen wie Release-Abfrage bzw. GitHub-Link nutzen.
+- Match the appearance and behavior of the Settings and GitHub icons to NetworkCheck.
+- Show the current app version. Support automatic update checks at launch, an update indicator on the GitHub icon, manual checks, and configurable automatic downloads as in the reference implementation.
+- Reuse the reference app's signed release and pre-installation integrity verification approach. Follow Android's standard installation permissions. Defer updates that would interrupt an active workout.
+- Training and history work offline. Limit network access to designated features such as release checks and the GitHub link.
 
 ## Design
 
-Hell, minimalistisch, hochwertige 3D-Darstellung im Vordergrund. Branding ebenfalls reduziert und sauber halten. Neutraler Hintergrund, zurückhaltende Farben, klare Schrift, dezente überlagerte Bedienelemente. Während des Trainings große Zeitdarstellung und einfach erreichbare Bedienelemente. Smartphone und Tablet berücksichtigen, Hoch- und Querformat sinnvoll unterstützen. Keine unnötigen Dashboards oder Animationen, die von der Griffposition ablenken.
+Use a light, minimalist design that puts the 3D view first. Keep the branding restrained. Use a neutral background, subdued colors, clear typography, and discreet overlaid controls. During workouts, show a large timer and make key controls easy to reach. Support phones and tablets in portrait and landscape. Avoid dashboards or animations that distract from the grip position.
 
-### Verbindliche UI-Regeln – maximale visuelle Reduktion
+### Mandatory UI Rules for Visual Simplicity
 
-- So wenig Text wie möglich: ausschließlich Informationen anzeigen, die für die aktuelle Aufgabe notwendig sind. Keine Begrüßungen, Untertitel, erklärenden Einleitungen, Werbetexte, Funktionsbeschreibungen oder dekorativen Textblöcke.
-- App-Branding minimal halten: Name **Crimp360** und das PT-/Boulder-Logo gezielt einsetzen, aber nicht dominant oder dekorativ überfrachten. Keine zusätzlichen Schmuckelemente im Branding.
-- Keine doppelten Überschriften oder redundanten Beschriftungen. Ein Seitentitel höchstens einmal und nur, wenn er zur Orientierung notwendig ist. Keine Wiederholung von Informationen in Header, Karte und Inhaltsbereich.
-- Keine dekorativen Icons, Emojis, Illustrationen, Badges oder willkürlichen Symbole. Nur allgemein verständliche, funktionale Icons verwenden (z. B. Wiedergabe, Pause, Zurück, Weiter, Einstellungen und GitHub gemäß NetworkCheck). Bei uneindeutigen Aktionen lieber eine kurze Beschriftung als ein unbekanntes Icon. Keine sichtbaren Textlabels zusätzlich zu selbsterklärenden Icons; barrierefreie Accessibility-Labels bleiben erforderlich.
-- 3D-Modell als Hauptinhalt, nicht als kleine Karte in einem Dashboard. Möglichst viel freie Bildschirmfläche für Modell und Hände. Bedienelemente nur dort einblenden, wo sie benötigt werden. Im Training ausschließlich Countdown, notwendige Status-/Griffdaten, Fortschritt und Steuerung; keine wiederholten Informationen.
-- Keine unnötigen Karten, verschachtelten Container, Trennlinien, Schatten, Farbverläufe oder UI-Dekoration. Weißraum, dezente Typografie und klare visuelle Hierarchie statt zusätzlicher Gestaltungselemente.
-- Im Editor kompakte Eingabefelder mit kurzen Bezeichnungen und direkter 3D-Vorschau. Statistiken mit klaren Zahlen, Einheiten und notwendigen Diagrammbeschriftungen statt erklärender Absätze.
-- Erklärungen nur, wenn sie für Sicherheit, Fehlermeldungen, eine notwendige Nutzerentscheidung oder die Verständlichkeit unverzichtbar sind (z. B. erforderlicher Board-Stellungswechsel). Dann möglichst kurz und kontextbezogen. Weitere Hilfetexte nur bei tatsächlichem Bedarf und nicht dauerhaft sichtbar.
-- Diese Regeln gelten für alle Ansichten und Zustände einschließlich Einstellungen, Dialogen, Leerzuständen, Historie und Trainingsabschluss. Bei jeder UI-Änderung prüfen: Kann ein Text, Icon oder Container entfernt werden, ohne Orientierung, Bedienbarkeit, Sicherheit oder Barrierefreiheit zu verschlechtern? Wenn ja, entfernen.
+- Show only the text needed for the current task. Omit greetings, subtitles, introductions, promotional text, feature descriptions, and decorative text blocks.
+- Use the **Crimp360** name and the PT and bouldering logo sparingly. Keep branding subordinate to the content and omit embellishments.
+- Avoid duplicate headings and labels. Use at most one screen title and only when it helps users orient themselves. Avoid repeating information across the header, cards, and content.
+- Use familiar icons for functional actions such as play, pause, back, next, Settings, and GitHub in the NetworkCheck style. Use a short label when an icon is ambiguous. Omit visible labels for self-explanatory icons and retain accessibility labels. Omit decorative icons, emoji, illustrations, badges, and arbitrary symbols.
+- Make the 3D model the main content and maximize the space for the model and hands. Show controls where they are needed. Limit the workout view to the countdown, necessary status and grip information, progress, and controls, with each item shown once.
+- Avoid unnecessary cards, nested containers, dividers, shadows, gradients, and other decoration. Use whitespace, subdued typography, and a clear visual hierarchy.
+- Use compact fields with short labels and a live 3D preview in the editor. Show statistics with clear values, units, and necessary chart labels.
+- Include explanations only for safety, errors, required decisions, or essential clarity, such as a required board adjustment. Keep them brief and contextual. Use additional help only when it is needed and avoid showing it permanently.
+- Apply these rules to all screens and states, including settings, dialogs, empty states, history, and workout completion. Remove any text, icon, or container that users can do without while retaining orientation, usability, safety, and accessibility.
 
+## Task Checklist
 
-## Aufgabenliste für Codex
+Work through the following tasks in order. Update each checkbox after completing and verifying the task. Make technical decisions independently, document meaningful decisions briefly, and keep specification work within this plan.
 
-Die folgenden Aufgaben der Reihe nach abarbeiten. Nach jeder abgeschlossenen Aufgabe Checkbox aktualisieren. Technische Entscheidungen selbstständig treffen, knapp dokumentieren und keine zusätzliche umfangreiche Spezifikationsphase einführen.
+### 1 – Project Foundation
 
-### 1 – Projektgrundlage
-- [ ] Referenz-Repositories prüfen und wiederverwendbare Modell- und Android-Bestandteile identifizieren.
-- [ ] Eigenständiges Android-Projekt mit eigener App-ID, Build- und Teststruktur anlegen.
-- [ ] Grundlayout, Navigation und reduziertes Branding gemäß Designkonzept umsetzen.
-- [ ] App-Name **Crimp360** sowie PT-Logo mit passendem Boulder-Icon für Launcher, Splash/Icon-Assets und App-Bar festlegen und integrieren.
-- [ ] Settings-/GitHub-Menüleiste aus NetworkCheck übertragen.
-- [ ] Automatische und manuelle Release-Prüfung samt sicherer APK-Installation und eigener Release-Konfiguration übertragen.
+- [ ] Review the reference repositories and identify reusable model and Android components.
+- [ ] Create a standalone Android project with its own app ID, build setup, and test structure.
+- [ ] Implement the base layout, navigation, and restrained branding.
+- [ ] Define and integrate the **Crimp360** app name and PT logo with a suitable bouldering icon for the launcher, splash and icon assets, and app bar.
+- [ ] Transfer the Settings and GitHub menu bar from NetworkCheck.
+- [ ] Transfer automatic and manual release checks and secure APK installation, using a separate release configuration.
 
-### 2 – 3D-Modell und Hände
-- [ ] Vorhandenes Hangboard-Modell lokal integrieren; Darstellung und vorhandene Animation auf Android prüfen.
-- [ ] Interaktiven 3D-Viewer mit Drehen, Zoomen und passender Beleuchtung implementieren.
-- [ ] Symmetrische Griffpaare nach Griffmuldenart/-tiefe und erforderlicher Board-Stellung erfassen und visuell verifizieren.
-- [ ] Einfache linke und rechte 3D-Hand mit einzeln positionierbaren Fingern integrieren.
-- [ ] Automatische spiegelbildliche Handpositionierung für die gewählte Griffmuldenart/-tiefe, Fingerkombination und Grifftechnik umsetzen; Fingerkontakt und Handhaltung prüfen.
-- [ ] Automatische Kamerafahrten und geeignete Perspektiven für beidhändige Übungen umsetzen.
-- [ ] Modell- und Griffdefinitionen so strukturieren, dass weitere Hangboards später hinzukommen können.
+### 2 – 3D Model and Hands
 
-### 3 – Trainingspläne
-- [ ] Lokale Speicherung und Verwaltung von Trainingsplänen implementieren.
-- [ ] Editor für Übungsreihenfolge, Zeiten, Wiederholungen, Sätze und Zusatzgewicht erstellen.
-- [ ] Vereinfachte gemeinsame Auswahl von Griffmuldenart/-tiefe, Fingerkombination und Grifftechnik erstellen und automatisch auf beide Hände anwenden; Vorschau am 3D-Modell aktualisieren.
-- [ ] Vorschau, Eingabevalidierung, Dauerberechnung und Beispielplan ergänzen.
+- [ ] Bundle the existing hangboard model locally and verify its rendering and existing animation on Android.
+- [ ] Implement an interactive 3D viewer with rotation, zoom, and suitable lighting.
+- [ ] Record and visually verify symmetrical grip pairs by pocket type or depth and required board position.
+- [ ] Integrate simple left and right 3D hands with individually positionable fingers.
+- [ ] Implement automatic mirrored hand positioning for the selected pocket type or depth, finger combination, and grip technique. Verify finger contact and hand posture.
+- [ ] Implement automatic camera moves and suitable views for two-handed exercises.
+- [ ] Structure the model and grip definitions to support additional hangboards later.
 
-### 4 – Trainingsmodus
-- [ ] Automatischen Ablauf aller Trainingsphasen mit zuverlässigem Countdown implementieren.
-- [ ] 3D-Ansicht, Kamerafahrten und Vorschau auf kommende Griffe mit dem Ablauf verbinden.
-- [ ] Pause, Fortsetzen, Zurück, Weiter, Skippen und Beenden implementieren.
-- [ ] Signaltöne gemäß Vorgabe (ab 3 Sekunden kurzer Beep pro Sekunde, bei 0 langer Beep, angenehmer Ton) sowie Display-Wachhaltung und Android-Unterbrechungen behandeln.
-- [ ] Trainingsabschluss und Zusammenfassung mit tatsächlich absolvierten Intervallen implementieren.
+### 3 – Training Plans
 
-### 5 – Historie
-- [ ] Trainingsergebnisse dauerhaft lokal speichern, einschließlich Abbrüchen und übersprungenen Intervallen.
-- [ ] Kalender, Historienliste und Detailansicht erstellen.
-- [ ] Fortschrittsstatistik aus tatsächlich erfassten Trainingsdaten einschließlich Zusatzgewicht und Grifftechnik implementieren.
-- [ ] JSON-Import/-Export für einzelne Pläne und vollständige Plan-/Historiedaten einschließlich Formatprüfung und Duplikatbehandlung implementieren.
-- [ ] Datenbeständigkeit nach Planänderung, Neustart und App-Update testen.
+- [ ] Implement local storage and management of training plans.
+- [ ] Build an editor for exercise order, durations, repetitions, sets, and added weight.
+- [ ] Provide simple shared controls for pocket type or depth, finger combination, and grip technique. Apply the selections automatically to both hands and update the 3D preview.
+- [ ] Add a preview, input validation, duration calculation, and an example plan.
 
-### 6 – Integration und Qualität
-- [ ] Vollständigen Ablauf vom Erstellen eines Plans bis zur Historie testen.
-- [ ] Timer und Steuerung bei Pause, Skip, Zurück und App-Unterbrechung testen.
-- [ ] Automatische symmetrische 3D-Handpositionen, Grifftechniken, Fingerkombinationen, Kameraperspektiven und Board-Stellungen für sämtliche unterstützten Griffe visuell prüfen.
-- [ ] JSON-Rundlauf (Export und anschließender Import), ungültige Dateien, Duplikate und Erhalt bestehender Daten testen.
-- [ ] Darstellung und Leistung auf Android-Smartphone und Tablet prüfen.
-- [ ] Alle Screens und Zustände visuell auf die verbindlichen Minimalismus-Regeln prüfen. Doppelte Überschriften, redundante Texte, dekorative Symbole und unnötige UI-Container entfernen; Screenshots zur Kontrolle erstellen.
-- [ ] Logo, App-Name und akustische Signale auf Konsistenz mit dem reduzierten Gesamtstil prüfen.
-- [ ] Offline-Funktion und Update-Integrität prüfen; sicherstellen, dass ein Update keine Trainingsdaten löscht.
-- [ ] README mit Funktionsübersicht, Screenshots, Build- und Installationsanleitung erstellen.
-- [ ] Installierbare APK und Release-Build vorbereiten; Veröffentlichung nur mit entsprechender Freigabe.
+### 4 – Workout Mode
 
-## Abnahmekriterien
+- [ ] Automate all workout phases with a reliable countdown.
+- [ ] Connect the 3D view, camera moves, and upcoming grip previews to the workout flow.
+- [ ] Implement pause, resume, back, next, skip, and end controls.
+- [ ] Implement the specified audio cues, with one short soft tone per second starting at three seconds and a longer tone at zero. Keep the display on and handle Android interruptions.
+- [ ] Implement workout completion and summarize the intervals actually completed.
 
-Ein Nutzer kann die App **Crimp360** offline starten, einen eigenen Plan mit einmaliger Auswahl von Griffmuldenart/-tiefe, Fingerkombination, Grifftechnik und Zusatzgewicht pro Übung erstellen und speichern. Beide Hände werden automatisch passend dargestellt. Der Nutzer kann den Plan vollständig automatisch durchführen, alle Griffpositionen, Gewichte und Zeiten eindeutig erkennen, den Ablauf manuell steuern und anschließend die tatsächlich absolvierte Einheit in der Historie sehen. Trainingspläne und Historie können offline als JSON exportiert und wieder importiert werden. Nach einem Neustart bleiben Pläne und Ergebnisse erhalten. Die Update-Funktion entspricht der NetworkCheck-Vorlage und die 3D-Darstellung lässt sich um weitere Hangboards erweitern, ohne den Trainingsablauf neu zu implementieren. Alle Ansichten sind konsequent textarm, ohne doppelte Überschriften, dekorative Symbole oder überflüssige UI-Container. Die 3D-Darstellung dominiert die Haupt- und Trainingsansicht; alle notwendigen Aktionen und Informationen bleiben eindeutig zugänglich.
+### 5 – History
 
-## Annahmen und noch offene Details
+- [ ] Persist workout results locally, including aborted workouts and skipped intervals.
+- [ ] Build the calendar, history list, and workout detail view.
+- [ ] Build progress statistics from recorded training data, including added weight and grip technique.
+- [ ] Implement JSON import and export for individual plans and for all plans and training history, including format validation and duplicate handling.
+- [ ] Test persistence after plan changes, app restarts, and app updates.
 
-- Die Anforderungen sind aktualisiert: gemeinsame symmetrische Griff- und Fingerkonfiguration, Zusatzgewicht, Grifftechnik und JSON-Import/-Export gehören fest zu Version 1.
-- App-Name ist fest: **Crimp360**. Logo-Vorgabe: PT-Logo wie bei den anderen Apps, ergänzt um ein passendes Boulder-/Kletter-Icon. App-Sprache, minimale Android-Version, konkrete 3D-Technik und genaue Anordnung der Navigation sind nicht festgelegt. Codex darf sinnvolle technische Defaults wählen; die App bleibt ausschließlich Android.
-- Negative Gewichtswerte zur Entlastung und optionale Vibration sind sinnvolle, nicht ausdrücklich geforderte Ergänzungen. Keine zusätzlichen Funktionen wie Cloud-Sync, soziale Features oder KI-Trainingsplanung in Version 1.
+### 6 – Integration and Quality
+
+- [ ] Test the full flow from creating a plan to viewing its results in history.
+- [ ] Test the timer and controls when pausing, skipping, stepping back, and during app interruptions.
+- [ ] Visually verify automatic symmetrical 3D hand positions, grip techniques, finger combinations, camera angles, and board positions for all supported grips.
+- [ ] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
+- [ ] Verify rendering and performance on Android phones and tablets.
+- [ ] Inspect all screens and states against the mandatory visual simplicity rules. Remove duplicate headings, redundant text, decorative symbols, and unnecessary containers. Take screenshots for review.
+- [ ] Verify that the logo, app name, and audio cues fit the restrained design.
+- [ ] Test offline operation and update integrity. Verify that updates preserve training data.
+- [ ] Write the README with a feature overview, screenshots, and build and installation instructions.
+- [ ] Prepare an installable APK and release build. Publish only after approval.
+
+## Acceptance Criteria
+
+A user can start **Crimp360** offline, create a custom plan, select the pocket type or depth, finger combination, grip technique, and added weight once per exercise, and save the plan. Both hands automatically show the selected grip. The user can run the entire plan automatically, read all grip positions, weights, and times clearly, and control the workout manually. The actual workout results appear in history. Users can export and import plans and history as JSON while offline. Plans and results persist after a restart. Updates follow the NetworkCheck reference. Additional hangboard models can be added without reimplementing the workout flow. All views use minimal text and avoid duplicate headings, decorative symbols, and unnecessary containers. The 3D view dominates the main and workout screens, with necessary information and controls easy to find.
+
+## Assumptions and Open Details
+
+- Version 1 requires shared symmetrical grip and finger settings, added weight, grip technique, and JSON import and export.
+- The app name is **Crimp360**. Use the same PT logo style as the other apps and pair it with a suitable bouldering or climbing icon. Use English exclusively for app text, source code, comments, and documentation. Choose reasonable defaults for the minimum Android version, 3D technology, and navigation layout. The app is Android-only.
+- Negative weight values for assistance and vibration are optional. Cloud sync, social features, and AI workout planning are outside the scope of version 1.
