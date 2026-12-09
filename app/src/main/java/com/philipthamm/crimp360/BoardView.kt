@@ -16,6 +16,9 @@ internal class BoardView(context: Context) : WebView(context) {
     private var active = true
     private var lastPosition = Position.SHORT
     private var lastExercise: Exercise? = null
+    private var lastAutoRotate = false
+    private var lastDemonstration = false
+    private var demonstration = 0
     private var pose = JSONObject().put("deep", false)
 
     init {
@@ -60,11 +63,16 @@ internal class BoardView(context: Context) : WebView(context) {
         loadUrl(MODEL_URL)
     }
 
-    fun show(position: Position, exercise: Exercise? = null) {
-        if (lastPosition == position && lastExercise == exercise) return
+    fun show(position: Position, exercise: Exercise? = null, autoRotate: Boolean = false, demonstrate: Boolean = false) {
+        if (lastPosition == position && lastExercise == exercise &&
+            lastAutoRotate == autoRotate && lastDemonstration == demonstrate) return
+        if (demonstrate && (!lastDemonstration || lastPosition != position)) demonstration++
         lastPosition = position
         lastExercise = exercise
+        lastAutoRotate = autoRotate
+        lastDemonstration = demonstrate
         val next = JSONObject().put("deep", position == Position.DEEP)
+            .put("autoRotate", autoRotate).put("demonstration", demonstration)
         if (exercise != null && exercise.issue() == null) {
             val grip = exercise.grip
             next.put("grip", JSONObject()

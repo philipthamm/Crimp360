@@ -189,7 +189,7 @@ class MainActivity : Activity() {
 
     internal fun showHome() {
         val selected = library.plans.find { it.id == library.lastPlan } ?: library.plans.firstOrNull()
-        board.show(Position.SHORT)
+        board.show(Position.SHORT, autoRotate = true)
         render(Screen.HOME, "Crimp360", useBoard = true, actions = {
             addView(headerIcon(R.drawable.ic_settings, "Settings", ::showSettings))
             addView(FrameLayout(this@MainActivity).apply {
@@ -203,7 +203,7 @@ class MainActivity : Activity() {
                     topMargin = dp(7)
                     marginEnd = dp(7)
                 })
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
         }) {
             val model = this
             attachBoard(model, height = 0, weight = 1f)
@@ -212,19 +212,21 @@ class MainActivity : Activity() {
                 setPadding(dp(16), 0, dp(16), dp(12))
                 if (selected != null && failure == null) {
                     addView(line().apply {
-                        val planSelector = button(selected.name + " ▾") { choosePlan() }.apply {
+                        val planSelector = homeButton(selected.name, R.drawable.ic_expand, ::choosePlan).apply {
                             contentDescription = "Select plan. ${selected.name}"
                         }
-                        addView(planSelector, LinearLayout.LayoutParams(0, dp(48), 1f))
+                        addView(planSelector, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
                         addView(iconButton(R.drawable.ic_play, "Start ${selected.name}") { start(selected) }.apply {
                             background = ripple(MINT, 16)
                             imageTintList = ColorStateList.valueOf(Color.WHITE)
                         })
-                    })
+                    }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
                 }
                 addView(line().apply {
-                    addView(button("Plans", action = ::showPlans), LinearLayout.LayoutParams(0, dp(48), 1f))
-                    addView(button("History", action = ::showHistory), LinearLayout.LayoutParams(0, dp(48), 1f))
+                    addView(homeButton("Plans", R.drawable.ic_plans, ::showPlans), LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                        marginEnd = dp(8)
+                    })
+                    addView(homeButton("History", R.drawable.ic_history, ::showHistory), LinearLayout.LayoutParams(0, dp(48), 1f))
                 })
             })
         }
@@ -308,14 +310,23 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
 
+    private fun homeButton(label: String, icon: Int, action: () -> Unit) = button(label, action = action).apply {
+        background = ripple(PANEL, 16)
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        isSingleLine = true
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        padding(14, 0)
+        val symbol = requireNotNull(getDrawable(icon)).mutate().apply { setTint(MINT) }
+        setCompoundDrawablesRelativeWithIntrinsicBounds(symbol, null, null, null)
+        compoundDrawablePadding = dp(10)
+    }
+
     private fun headerIcon(icon: Int, label: String, action: () -> Unit): ImageButton =
         iconButton(icon, label, action).apply {
             imageTintList = ColorStateList.valueOf(MUTED)
             scaleType = ImageView.ScaleType.FIT_CENTER
             padding(12, 12)
-            val value = android.util.TypedValue()
-            theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
-            setBackgroundResource(value.resourceId)
+            background = ripple(PANEL, 12)
         }
 
     private fun refreshUpdateBadge() {

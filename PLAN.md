@@ -14,11 +14,11 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Main View
 
-- Give the freely rotatable and zoomable 3D model as much of the screen as possible.
+- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Let it rotate slowly at rest and pause that motion while the user interacts with it.
 - Let users select and start a workout directly, with easy access to the last-used plan.
-- Provide access to training plans and history while keeping the model view uncluttered.
+- Provide access to training plans and history through clearly styled buttons with relevant icons while keeping the model view uncluttered.
 - Place the Settings and GitHub icons in the top-right corner as in NetworkCheck.
-- Use **Crimp360** as the app name. Combine the PT logo from the other apps with a suitable bouldering or climbing icon. Keep the logo simple, clear, and consistent with existing PT apps.
+- Use **Crimp360** as the app name. Preserve the exact PT wordmark from the other apps and pair it with a dark gray climbing icon.
 
 ### 3D Visualization
 
@@ -27,6 +27,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
 - Support both board positions in the model where they affect the available grips. Before the next hang, show any required physical board adjustment and wait for confirmation when needed.
 - Use smooth, automatic camera moves in the workout view. Keep both hands and all active fingers visible, with clear contact points and fingers that stay outside the wood.
+- Demonstrate the direction of the stock board rotation when setting up a workout or changing board positions. Animate the hands releasing and taking the next grip and use a slight side-to-side movement to show the board's depth.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
 - Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerwood 180.
 

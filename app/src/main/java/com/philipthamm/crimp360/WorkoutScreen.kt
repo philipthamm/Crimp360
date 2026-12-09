@@ -198,7 +198,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         pause.setImageResource(if (workout.isPaused) R.drawable.ic_play else R.drawable.ic_pause)
         pause.contentDescription = if (workout.isPaused) "Resume workout" else "Pause workout"
         pause.tooltipText = pause.contentDescription
-        host.board.show(exercise.grip.position, exercise)
+        host.board.show(exercise.grip.position, exercise, demonstrate = needsBoard)
     }
 
     private fun control(action: () -> Unit) {

@@ -12,7 +12,11 @@ Android hangboard training with interactive 3D grip visualization.
 
 ## Train
 
+The hangboard turns slowly on the home screen. Drag to orbit and pinch to zoom. Automatic movement pauses briefly after you interact with the model.
+
 Choose a plan on the home screen and tap play. Set the physical board to the position shown before confirming. The walkthrough advances through timed hangs and rests. Pause, step back or forward, skip a hang, or end the workout using the controls below the model. An Android interruption pauses training. If it interrupts a hang, the app restarts that hang after a countdown when you resume.
+
+The workout preview demonstrates which way to roll the board when it needs adjusting. During a grip change, the hands release, move to the next grip, and take hold while the board gently turns from side to side.
 
 Open **Plans** to edit the example, create a plan, or reorder and duplicate exercises. Each exercise has one board position, grip, finger combination, technique, and weight for both hands. A negative weight represents assistance. The example plan demonstrates the controls.
 
@@ -57,7 +61,7 @@ Run `tools/sign-release.sh` after assembling the release. Set `ANDROID_HOME`, `C
 
 The bundled Captain Fingerwood 180 GLB is the approved lightweight model and retains its two-position animation. Grip definitions use the original model geometry and the manufacturer's documented depths. [Model source](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180) · [Manufacturer's guide](https://m.media-amazon.com/images/I/B1qHcoYUfLL.pdf#page=2)
 
-The settings and GitHub controls and the update implementation are based on NetworkCheck. The 3D viewer uses Three.js. Their respective MIT notices are included in the repository and APK. [NetworkCheck notice](licenses/NetworkCheck-MIT.txt) · [Three.js notice](licenses/Three-MIT.txt)
+The PT wordmark uses the original pixels from the NetworkCheck Android launcher. The settings and GitHub controls and the update implementation are also based on NetworkCheck. The 3D viewer uses Three.js. Their MIT notices are included in the repository and APK. [Original PT wordmark](https://github.com/philipthamm/NetworkCheck/blob/950f5ddb481451b297d1f3080d983666c0ab49aa/app/src/main/res/drawable-nodpi/pt_launcher_foreground.png) · [NetworkCheck notice](licenses/NetworkCheck-MIT.txt) · [Three.js notice](licenses/Three-MIT.txt)
 
 ## License
 

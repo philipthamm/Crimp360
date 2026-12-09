@@ -1,6 +1,6 @@
 import {
   AnimationMixer, CapsuleGeometry, Color, DirectionalLight, Group, HemisphereLight,
-  LoopOnce, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, SphereGeometry, Vector3, WebGLRenderer,
+  LoopOnce, MathUtils, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -9,6 +9,8 @@ const background = 0xf7f6f2;
 const up = new Vector3(0, 1, 0);
 const stage = new Scene();
 stage.background = new Color(background);
+const model = new Group();
+stage.add(model);
 
 const status = document.getElementById('status');
 let renderer;
@@ -33,7 +35,7 @@ const joints = new SphereGeometry(1, 14, 10);
 const bones = new CapsuleGeometry(1, 1, 5, 12);
 const hands = new Group();
 hands.visible = false;
-stage.add(hands);
+model.add(hands);
 
 function joint(parent, x, y, z, width, height, depth) {
   const mesh = new Mesh(joints, fingerMaterial);
@@ -133,14 +135,26 @@ if (renderer) {
   let board;
   let action;
   let mixer;
-  let animationTime = 0;
-  let initialized = false;
+  let animationTime;
   let lastPose;
-  let lastHands;
+  let handKey;
+  let gripMove;
+  let interaction = false;
+  let resumeMotionAt = 0;
+  let sway = 0;
+  let lastFrame = 0;
   let time = performance.now();
   let dirty = true;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  controls.addEventListener('start', () => { cameraGoal = undefined; });
+  controls.addEventListener('start', () => {
+    cameraGoal = undefined;
+    interaction = true;
+  });
+  controls.addEventListener('end', () => {
+    interaction = false;
+    resumeMotionAt = performance.now() + 4500;
+  });
   controls.addEventListener('change', () => { dirty = true; });
 
   function resize() {
@@ -150,14 +164,14 @@ if (renderer) {
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     dirty = true;
-    if (lastPose) frame(lastPose);
+    if (lastPose) frame(lastPose, gripMove?.fromX);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  function frame(pose) {
+  function frame(pose, previousX = 0) {
     const targetY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.deep ? 0.065 : 0.125);
-    const width = pose.grip ? Math.max(0.24, pose.grip.x * 2 + 0.17) : 0.50;
+    const width = pose.grip ? Math.max(0.24, Math.max(pose.grip.x, previousX) * 2 + 0.19) : 0.50;
     const depth = Math.max(0.42, width / (2 * Math.tan(Math.PI * 35 / 360) * Math.min(camera.aspect, 1.18)));
     cameraGoal = {
       position: new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth),
@@ -171,7 +185,7 @@ if (renderer) {
       status.textContent = 'The bundled hangboard could not be loaded.';
       return;
     }
-    stage.add(gltf.scene);
+    model.add(gltf.scene);
     mixer = new AnimationMixer(gltf.scene);
     action = mixer.clipAction(gltf.animations[0]);
     action.setLoop(LoopOnce, 1);
@@ -181,36 +195,111 @@ if (renderer) {
     dirty = true;
   }, undefined, () => { status.textContent = 'The bundled hangboard could not be loaded.'; });
 
+  function placeHands(pose) {
+    const y = board.position.y + (pose.grip.inset ? (pose.deep ? 0.010 : 0.007) : (pose.deep ? 0.006 : 0.003));
+    hands.clear();
+    hands.add(hand(-1, pose.grip, y, pose.fingers, pose.technique));
+    hands.add(hand(1, pose.grip, y, pose.fingers, pose.technique));
+    hands.visible = true;
+  }
+
+  function updateHands(pose, rolling, delta) {
+    if (rolling || !pose.grip) {
+      if (hands.visible) dirty = true;
+      hands.visible = false;
+      handKey = undefined;
+      gripMove = undefined;
+      return;
+    }
+    const { x, depth, inset } = pose.grip;
+    const key = [pose.deep, x, depth, inset, pose.technique, ...pose.fingers].join(',');
+    if (key !== handKey) {
+      handKey = key;
+      if (reducedMotion.matches) {
+        placeHands(pose);
+        hands.position.z = 0;
+        gripMove = undefined;
+        dirty = true;
+        return;
+      }
+      const retreat = hands.visible;
+      gripMove = {
+        time: retreat ? 0 : 0.22, placed: !retreat,
+        fromX: retreat ? hands.children[1].position.x : x,
+        fromDepth: retreat ? hands.position.z : 0,
+      };
+      if (!retreat) placeHands(pose);
+    }
+    if (!gripMove) return;
+
+    // Let go before sliding across the board so fingers never pass through the wood.
+    gripMove.time += Math.min(delta, 0.10);
+    const clearance = 0.078;
+    if (gripMove.time < 0.22) {
+      hands.position.z = MathUtils.lerp(gripMove.fromDepth, clearance, MathUtils.smoothstep(gripMove.time, 0, 0.22));
+    } else {
+      if (!gripMove.placed) {
+        placeHands(pose);
+        gripMove.placed = true;
+      }
+      const slide = MathUtils.smoothstep(gripMove.time, 0.22, 0.51);
+      const horizontal = MathUtils.lerp(gripMove.fromX, x, slide);
+      hands.children[0].position.x = -horizontal;
+      hands.children[1].position.x = horizontal;
+      hands.position.z = clearance * (1 - MathUtils.smoothstep(gripMove.time, 0.51, 0.78));
+      if (gripMove.time >= 0.78) {
+        if (gripMove.fromX !== x && !interaction && performance.now() >= resumeMotionAt) frame(pose);
+        gripMove = undefined;
+      }
+    }
+    dirty = true;
+  }
+
+  function moveModel(pose, now, delta) {
+    if (interaction || now < resumeMotionAt) return false;
+    const rotation = model.rotation;
+    const previousX = rotation.x;
+    const previousY = rotation.y;
+    const animate = !reducedMotion.matches;
+    if (animate && pose.grip) sway += delta;
+    const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * 0.15 : 0;
+    const tilt = animate && pose.grip ? Math.sin(sway * 0.57 + 0.8) * 0.035 : 0;
+    const smoothing = 1 - Math.exp(-delta * 5);
+    rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
+    const angle = animate && pose.autoRotate ? delta * 0.13 : (yaw - rotation.y) * smoothing;
+    rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
+    return Math.abs(rotation.x - previousX) + Math.abs(rotation.y - previousY) > 0.00001;
+  }
+
   function render(now) {
     const delta = Math.max(0, (now - time) / 1000);
     time = now;
+    let ambient = false;
     if (board) {
       const pose = requested;
+      const duration = action.getClip().duration;
+      const target = pose.deep ? duration : 0;
       if (pose !== lastPose) {
-        frame(pose);
+        const samePositionDemo = pose.grip && pose.demonstration > (lastPose?.demonstration ?? 0) &&
+          (animationTime === undefined || animationTime === target);
+        if (samePositionDemo && !reducedMotion.matches) animationTime = duration - target;
+        if (animationTime === undefined) animationTime = target;
+        const keepPreviousGripInFrame = animationTime === target && hands.visible && !reducedMotion.matches;
+        frame(pose, keepPreviousGripInFrame ? hands.children[1].position.x : 0);
         lastPose = pose;
-        dirty = true;
-      }
-      const target = pose.deep ? action.getClip().duration : 0;
-      if (!initialized) {
-        animationTime = target;
-        initialized = true;
-      }
-      const change = target - animationTime;
-      animationTime += Math.sign(change) * Math.min(Math.abs(change), delta);
-      if (change || dirty) {
         action.time = animationTime;
         mixer.update(0);
         dirty = true;
       }
-      hands.visible = Boolean(pose.grip) && animationTime === target;
-      if (hands.visible && lastHands !== pose) {
-        hands.clear();
-        const y = board.position.y + (pose.grip.inset ? (pose.deep ? 0.010 : 0.007) : (pose.deep ? 0.006 : 0.003));
-        hands.add(hand(-1, pose.grip, y, pose.fingers, pose.technique));
-        hands.add(hand(1, pose.grip, y, pose.fingers, pose.technique));
-        lastHands = pose;
+      const change = target - animationTime;
+      if (change) {
+        animationTime = Math.abs(change) <= delta ? target : animationTime + Math.sign(change) * delta;
+        action.time = animationTime;
+        mixer.update(0);
+        dirty = true;
       }
+      updateHands(pose, animationTime !== target, delta);
+      ambient = moveModel(pose, now, delta);
     }
     if (cameraGoal) {
       dirty = true;
@@ -219,7 +308,10 @@ if (renderer) {
       controls.target.lerp(cameraGoal.target, fraction);
       if (camera.position.distanceToSquared(cameraGoal.position) < 0.000001) cameraGoal = undefined;
     }
-    if (controls.update() || dirty) renderer.render(stage, camera);
+    if (controls.update() || dirty || (ambient && now - lastFrame >= 32)) {
+      renderer.render(stage, camera);
+      lastFrame = now;
+    }
     dirty = false;
   }
 
