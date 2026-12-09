@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Network
 import android.os.SystemClock
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -15,40 +16,88 @@ import java.security.MessageDigest
 
 internal const val REPOSITORY = "https://github.com/philipthamm/Crimp360"
 internal const val RELEASES = "$REPOSITORY/releases"
-private const val RELEASE_API = "https://api.github.com/repos/philipthamm/Crimp360/releases/latest"
+private const val RELEASE_API = "https://api.github.com/repos/philipthamm/Crimp360/releases"
+private const val RELEASE_PAGE_SIZE = 30
 private const val MAX_APK = 32L * 1024 * 1024
 private const val APK_NAME = "Crimp360.apk"
-private val versionPattern = Regex("(0|[1-9][0-9]{0,7})\\.(0|[1-9][0-9]{0,7})\\.(0|[1-9][0-9]{0,7})")
+private const val VERSION_NUMBER = "(0|[1-9][0-9]{0,7})"
+private val versionPattern = Regex("$VERSION_NUMBER\\.$VERSION_NUMBER\\.$VERSION_NUMBER(?:-beta\\.([1-9][0-9]{0,7}))?")
 private val digestPattern = Regex("sha256:[0-9a-f]{64}")
 private val downloadHosts = setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com")
 
 internal data class ReleaseUpdate(val version: String, val url: URI, val size: Long, val digest: String)
 
+internal enum class UpdateChannel(val label: String) { STABLE("Stable"), BETA("Beta") }
+
+private data class ReleaseVersion(val major: Int, val minor: Int, val patch: Int, val beta: Int?) :
+    Comparable<ReleaseVersion> {
+    override fun compareTo(other: ReleaseVersion): Int =
+        compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch }, { it.beta ?: Int.MAX_VALUE })
+}
+
+private fun parseVersion(version: String): ReleaseVersion? {
+    val match = versionPattern.matchEntire(version) ?: return null
+    val (_, major, minor, patch, beta) = match.groupValues
+    return ReleaseVersion(major.toInt(), minor.toInt(), patch.toInt(), beta.toIntOrNull())
+}
+
 internal fun newerVersion(candidate: String, installed: String): Boolean {
-    val old = installed.split('.').let { if (it.size == 2) "$installed.0" else installed }
-    if (!versionPattern.matches(candidate) || !versionPattern.matches(old)) return false
-    return candidate.split('.').map(String::toInt).zip(old.split('.').map(String::toInt))
-        .firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } ?: false
+    val old = if (installed.count { it == '.' } == 1) "$installed.0" else installed
+    val installedVersion = parseVersion(old) ?: return false
+    return (parseVersion(candidate)?.compareTo(installedVersion) ?: 0) > 0
 }
 
 internal fun releaseAsset(
     tag: String, draft: Boolean, prerelease: Boolean, name: String, url: String, size: Long, digest: String,
+    channel: UpdateChannel,
 ): ReleaseUpdate? {
     val version = tag.removePrefix("v")
+    val parsed = parseVersion(version) ?: return null
     val expected = "$RELEASES/download/v$version/$APK_NAME"
-    if (draft || prerelease || !versionPattern.matches(version) || tag != "v$version" ||
+    if (draft || prerelease != (parsed.beta != null) || (prerelease && channel == UpdateChannel.STABLE) || tag != "v$version" ||
         name != APK_NAME || url != expected || size !in 1..MAX_APK || !digestPattern.matches(digest)
     ) return null
     return ReleaseUpdate(version, URI.create(url), size, digest.removePrefix("sha256:"))
 }
+
+internal fun newestRelease(releases: JSONArray, channel: UpdateChannel): ReleaseUpdate? =
+    (0 until releases.length()).asSequence().mapNotNull { index ->
+        val release = releases.optJSONObject(index) ?: return@mapNotNull null
+        val assets = release.optJSONArray("assets") ?: return@mapNotNull null
+        (0 until assets.length()).firstNotNullOfOrNull { assetIndex ->
+            val asset = assets.optJSONObject(assetIndex) ?: return@firstNotNullOfOrNull null
+            releaseAsset(
+                release.optString("tag_name"), release.optBoolean("draft"), release.optBoolean("prerelease"),
+                asset.optString("name"), asset.optString("browser_download_url"), asset.optLong("size"),
+                asset.optString("digest"), channel,
+            )
+        }
+    }.maxByOrNull { parseVersion(it.version)!! }
 
 internal fun trustedDownloadRedirect(uri: URI): Boolean =
     uri.scheme == "https" && uri.host in downloadHosts && uri.userInfo == null &&
         uri.port in listOf(-1, 443) && uri.fragment == null
 
 internal class ReleaseSource(private val network: Network) {
-    fun latest(): ReleaseUpdate? {
-        val connection = connect(URI.create(RELEASE_API))
+    fun latest(channel: UpdateChannel): ReleaseUpdate? {
+        val releases = if (channel == UpdateChannel.STABLE) {
+            val stable = releaseMetadata("/latest") ?: return null
+            JSONArray().put(JSONObject(stable))
+        } else {
+            val feed = releaseMetadata("?per_page=$RELEASE_PAGE_SIZE") ?: return null
+            JSONArray(feed).apply {
+                if (length() == RELEASE_PAGE_SIZE) {
+                    // The latest stable can fall outside the page of recent betas.
+                    releaseMetadata("/latest")?.let { put(JSONObject(it)) }
+                }
+            }
+        }
+        return newestRelease(releases, channel)
+            ?: if (releases.length() == 0) null else throw IOException("No release has a valid APK.")
+    }
+
+    private fun releaseMetadata(suffix: String): String? {
+        val connection = connect(URI.create(RELEASE_API + suffix))
         try {
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             val status = connection.responseCode
@@ -62,22 +111,12 @@ internal class ReleaseSource(private val network: Network) {
                     checkIo(SystemClock.elapsedRealtime() < deadline)
                     val read = it.read(buffer)
                     if (read < 0) break
-                    checkIo(out.size() + read <= 256 * 1024)
+                    checkIo(out.size() + read <= 512 * 1024)
                     out.write(buffer, 0, read)
                 }
                 out.toByteArray()
             }
-            val release = JSONObject(bytes.toString(Charsets.UTF_8))
-            val assets = release.getJSONArray("assets")
-            for (index in 0 until assets.length()) {
-                val asset = assets.getJSONObject(index)
-                releaseAsset(
-                    release.optString("tag_name"), release.optBoolean("draft"), release.optBoolean("prerelease"),
-                    asset.optString("name"), asset.optString("browser_download_url"), asset.optLong("size"),
-                    asset.optString("digest"),
-                )?.let { return it }
-            }
-            throw IOException("The release has no valid APK.")
+            return bytes.toString(Charsets.UTF_8)
         } finally {
             connection.disconnect()
         }
