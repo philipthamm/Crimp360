@@ -9,5 +9,6 @@
 - Keep the UI extremely clean: no duplicate headings, redundant text, decorative symbols, unnecessary cards or explanatory blocks. Prioritize the full-screen 3D model, clear timer and essential controls. Preserve accessibility and necessary safety/error messages.
 - Use symmetric hand positioning, with one shared grip, finger and technique configuration per exercise.
 - Countdown audio: short pleasant tones at 3, 2 and 1 seconds, then a longer tone at zero; no shrill sounds.
-- Test timer transitions, manual controls, persistence, JSON round trips and update integrity. Inspect screenshots of all affected UI states and update the README with actual screenshots when available.
+- Test timer transitions, manual controls, persistence, JSON round trips and update integrity.
+- Use only a Pixel 5-sized Android emulator for device tests and screenshots. Keep device checks to a short smoke test of the affected flow. Watch animations at normal speed. Capture screenshots when they help review a change or update the README.
 - Never mark unverified work complete. Report actual test results and blockers. CI publishes beta APKs after successful checks on `main`. Stable APK releases require the owner's approval.
