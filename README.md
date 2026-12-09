@@ -4,19 +4,17 @@ Android hangboard training with interactive 3D grip visualization.
 
 <p>
   <img src="docs/screenshots/home.png" width="230" alt="Home screen with the rotating Captain Fingerwood 180, plan selector, and icon buttons">
-  <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with matching finger positions for both hands">
+  <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with highlighted gold grip recesses">
   <img src="docs/screenshots/workout.png" width="230" alt="Guided workout with the grip, countdown, and playback controls">
 </p>
 
-<img src="docs/screenshots/tablet.png" width="700" alt="Landscape tablet workout showing the deep-edge grip and countdown">
-
 ## Train
 
-The hangboard turns slowly on the home screen. Drag to orbit and pinch to zoom. Automatic movement pauses briefly after you interact with the model.
+The hangboard turns slowly in a close-up on the home screen. Drag to orbit and pinch to zoom. Automatic movement pauses briefly after you interact with the model.
 
 Choose a plan on the home screen and tap play. Set the physical board to the position shown before confirming. The walkthrough advances through timed hangs and rests. Pause, step back or forward, skip a hang, or end the workout using the controls below the model. An Android interruption pauses training. If it interrupts a hang, the app restarts that hang after a countdown when you resume.
 
-The workout preview demonstrates which way to roll the board when it needs adjusting. During a grip change, the hands release, move to the next grip, and take hold while the board gently turns from side to side.
+The workout preview demonstrates which way to roll the board when it needs adjusting. Gold highlights identify the active grip recesses. The highlights fade between grips while the board gently turns from side to side.
 
 <img src="docs/screenshots/board-setup.png" width="230" alt="The hangboard rolling toward its short-edge position during workout setup">
 

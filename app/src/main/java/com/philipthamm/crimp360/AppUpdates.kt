@@ -153,43 +153,50 @@ internal object AppUpdates {
         return JobInfo.Builder(id, ComponentName(context, UpdateJob::class.java)).setRequiredNetwork(network.build())
     }
 
+    // Keep the monitor outside the installer's nested cleanup blocks for the Android bytecode verifier.
+    private fun <T> withSelectionLock(action: () -> T): T = synchronized(selectionLock, action)
+
     fun run(context: Context, source: ReleaseSource, cancelled: AtomicBoolean, manual: Boolean) {
         val prefs = prefs(context)
-        val (selected, generation) = synchronized(selectionLock) { channel(context) to channelGeneration }
+        val (selected, generation) = withSelectionLock { channel(context) to channelGeneration }
         fun active() = generation == channelGeneration && !workoutActive && !cancelled.get() &&
             !Thread.currentThread().isInterrupted && (manual || enabled(context))
         val installer = context.packageManager.packageInstaller
-        synchronized(selectionLock) {
+        val canCheck = withSelectionLock {
             if (!active() || (!manual && (prefs.getLong("retry_after", 0) > System.currentTimeMillis() ||
-                    prefs.getString("action", null) == MANUAL_PERMISSION))) return
+                    prefs.getString("action", null) == MANUAL_PERMISSION))) return@withSelectionLock false
             val current = prefs.getInt("session", -1)
             if (current >= 0) {
                 val pending = prefs.contains("confirmation")
                 val age = System.currentTimeMillis() - prefs.getLong("session_time", 0)
-                if (installer.getSessionInfo(current) != null && age in 0 until (if (pending) 24 * HOUR else HOUR)) return
+                if (installer.getSessionInfo(current) != null && age in 0 until (if (pending) 24 * HOUR else HOUR)) {
+                    return@withSelectionLock false
+                }
                 clearSession(context, abandon = true)
             }
             if (manual) status(context, "Checking for updates…")
+            true
         }
+        if (!canCheck) return
         try {
             val candidate = source.latest(selected)?.takeIf { newerVersion(it.version, BuildConfig.VERSION_NAME) }
-            val result = synchronized(selectionLock) {
-                if (!active()) return
+            val result = withSelectionLock {
+                if (!active()) return@withSelectionLock null
                 prefs.edit().putLong("checked", System.currentTimeMillis())
                     .putString("available_version", candidate?.version).apply()
                 if (candidate == null) {
                     status(context, "The app is up to date.")
-                    return
+                    return@withSelectionLock null
                 }
                 if (!context.packageManager.canRequestPackageInstalls()) {
                     status(context, "Version ${candidate.version} is available. Allow installs from this source.",
                         if (manual) MANUAL_PERMISSION else PERMISSION)
                     notifyUpdate(context)
-                    return
+                    return@withSelectionLock null
                 }
                 status(context, "Downloading version ${candidate.version}…")
                 candidate
-            }
+            } ?: return
             val apk = File.createTempFile("update-", ".apk", context.cacheDir)
             try {
                 source.download(result, apk, ::active)
@@ -207,8 +214,8 @@ internal object AppUpdates {
                             apk.inputStream().use { input -> input.copyTo(output) }
                             session.fsync(output)
                         }
-                        synchronized(selectionLock) {
-                            if (!active()) return
+                        withSelectionLock {
+                            if (!active()) return@withSelectionLock
                             check(prefs.edit().putInt("session", id).putLong("session_time", System.currentTimeMillis())
                                 .putBoolean("session_manual", manual).commit())
                             val resultIntent = Intent(context, UpdateReceiver::class.java)
@@ -223,7 +230,7 @@ internal object AppUpdates {
                 } finally {
                     if (!committed) {
                         runCatching { installer.abandonSession(id) }
-                        synchronized(selectionLock) {
+                        withSelectionLock {
                             if (prefs.getInt("session", -1) == id) clearSession(context)
                         }
                     }
@@ -232,7 +239,7 @@ internal object AppUpdates {
                 apk.delete()
             }
         } catch (_: Exception) {
-            synchronized(selectionLock) {
+            withSelectionLock {
                 if (active()) status(context, if (manual) "The update could not be completed. You can try again."
                     else "The update could not be completed. The app will try again later.")
             }

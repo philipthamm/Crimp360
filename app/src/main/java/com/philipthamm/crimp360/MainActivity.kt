@@ -7,9 +7,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -156,23 +156,18 @@ class MainActivity : Activity() {
             insets
         }
         root.addView(line().apply {
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding(dp(20), dp(16), dp(20), 0)
             if (back != null) {
                 addView(iconButton(R.drawable.ic_back, "Back", back))
-            } else if (view == Screen.HOME) {
-                addView(ImageView(this@MainActivity).apply {
-                    setImageResource(R.drawable.pt_launcher_foreground)
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(42), dp(44)))
             }
-            addView(text(title, 21f, PAPER, bold = true).apply {
-                setPadding(dp(4), 0, 0, 0)
+            addView(text(title, if (view == Screen.HOME) 29f else 24f, bold = true).apply {
+                if (back != null) setPadding(dp(14), 0, 0, 0)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 isAccessibilityHeading = true
             }, LinearLayout.LayoutParams(0, -2, 1f))
             actions?.invoke(this)
-        }, LinearLayout.LayoutParams(-1, dp(52)))
+        }, LinearLayout.LayoutParams(-1, -2))
         root.content()
         setContentView(root)
         root.requestApplyInsets()
@@ -196,20 +191,20 @@ class MainActivity : Activity() {
                 updateButton = headerIcon(R.drawable.ic_github, "GitHub repository", ::openGitHub)
                 addView(updateButton, FrameLayout.LayoutParams(-1, -1))
                 badge = View(this@MainActivity).apply {
-                    background = panel(MINT, 6)
+                    background = panel(BADGE_GREEN, 5)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 addView(badge, FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP or Gravity.END).apply {
                     topMargin = dp(7)
                     marginEnd = dp(7)
                 })
-            }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
         }) {
             val model = this
             attachBoard(model, height = 0, weight = 1f)
             if (failure != null) addView(text(requireNotNull(failure), 15f, RED).apply { padding(18, 8) })
             addView(column().apply {
-                setPadding(dp(16), 0, dp(16), dp(12))
+                setPadding(dp(20), 0, dp(20), dp(14))
                 if (selected != null && failure == null) {
                     addView(line().apply {
                         val planSelector = homeButton(selected.name, R.drawable.ic_expand, ::choosePlan).apply {
@@ -217,8 +212,8 @@ class MainActivity : Activity() {
                         }
                         addView(planSelector, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
                         addView(iconButton(R.drawable.ic_play, "Start ${selected.name}") { start(selected) }.apply {
-                            background = ripple(MINT, 16)
-                            imageTintList = ColorStateList.valueOf(Color.WHITE)
+                            background = ripple(MINT, 24)
+                            imageTintList = ColorStateList.valueOf(BG)
                         })
                     }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
                 }
@@ -316,18 +311,21 @@ class MainActivity : Activity() {
     }
 
     internal fun button(label: String, primary: Boolean = false, action: () -> Unit): Button =
-        Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+        Button(this).apply {
             text = label
             isAllCaps = false
-            textSize = 15f
-            minHeight = dp(48)
-            setTextColor(if (primary) Color.WHITE else MINT)
-            if (primary) background = ripple(MINT, 16)
+            textSize = 16f
+            minHeight = dp(if (primary) 52 else 48)
+            val disabled = intArrayOf(-android.R.attr.state_enabled)
+            setTextColor(ColorStateList(arrayOf(disabled, intArrayOf()), intArrayOf(MUTED, if (primary) BG else MINT)))
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(disabled, panel(PANEL, if (primary) 24 else 16))
+                addState(intArrayOf(), if (primary) ripple(MINT, 24) else ripple(PANEL, 16))
+            }
             setOnClickListener { action() }
         }
 
     private fun homeButton(label: String, icon: Int, action: () -> Unit) = button(label, action = action).apply {
-        background = ripple(PANEL, 16)
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         isSingleLine = true
         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -342,7 +340,9 @@ class MainActivity : Activity() {
             imageTintList = ColorStateList.valueOf(MUTED)
             scaleType = ImageView.ScaleType.FIT_CENTER
             padding(12, 12)
-            background = ripple(PANEL, 12)
+            val backgroundValue = TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, backgroundValue, true)
+            setBackgroundResource(backgroundValue.resourceId)
         }
 
     private fun refreshUpdateBadge() {

@@ -13,13 +13,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-internal const val BG = 0xfff7f6f2.toInt()
-internal const val PANEL = 0xffeeede7.toInt()
-internal const val PAPER = 0xff1b2420.toInt()
-internal const val MUTED = 0xff505b55.toInt()
-internal const val MINT = 0xff1f634d.toInt()
-internal const val RED = 0xff94372d.toInt()
-internal const val AMBER = 0xff755522.toInt()
+internal const val BG = 0xff101719.toInt()
+internal const val PANEL = 0xff192427.toInt()
+internal const val PAPER = 0xffeef6f2.toInt()
+internal const val MUTED = 0xffaebfba.toInt()
+internal const val MINT = 0xff90e9c3.toInt()
+internal const val RED = 0xffffa69d.toInt()
+internal const val BADGE_GREEN = 0xff35a85c.toInt()
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
@@ -41,7 +41,7 @@ internal fun Context.panel(color: Int, radius: Int) = GradientDrawable().apply {
 }
 
 internal fun Context.ripple(color: Int, radius: Int) =
-    RippleDrawable(ColorStateList.valueOf(0x251f634d), panel(color, radius), panel(Color.WHITE, radius))
+    RippleDrawable(ColorStateList.valueOf(0x278ce9c3), panel(color, radius), panel(Color.WHITE, radius))
 
 internal fun Context.iconButton(icon: Int, label: String, action: () -> Unit) =
     ImageButton(this).apply {

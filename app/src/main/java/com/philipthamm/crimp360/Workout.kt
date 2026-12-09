@@ -2,6 +2,8 @@ package com.philipthamm.crimp360
 
 import kotlin.math.min
 
+internal const val ZERO_CUE_MILLIS = 1000
+
 internal enum class Phase(val label: String) {
     PREPARE("Get ready"), HOLD("Hang"), REST("Rest"), SET_REST("Set rest"),
     TRANSITION("Next exercise"), CHANGE("Set the board");
@@ -40,7 +42,9 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     private var elapsed = 0L
     private var lastTime = now
     private var phaseMillis = 0L
-    private var leadIn = 0L
+    private var leadIn: Long? = null
+    private var zeroRemaining = 0L
+    private var lastCue: Int? = null
     private var paused = false
     private var board: Position? = null
     var finished = false
@@ -50,11 +54,11 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     val current get() = steps[index]
     val exercise get() = plan.exercises[current.exercise]
-    val remaining get() = if (leadIn > 0) leadIn else current.seconds * 1000L - phaseMillis
-    val displayedPhase get() = if (leadIn > 0) "Resume in" else current.phase.label
+    val remaining get() = leadIn ?: (current.seconds * 1000L - phaseMillis)
+    val displayedPhase get() = if (leadIn != null) "Resume in" else current.phase.label
     val needsBoard get() = board != exercise.grip.position
     val isPaused get() = paused
-    val isHolding get() = current.phase == Phase.HOLD && leadIn == 0L
+    val isHolding get() = current.phase == Phase.HOLD && leadIn == null && zeroRemaining == 0L
     val completed get() = results.values.count { it.outcome == Outcome.COMPLETE }
     val totalHolds get() = holdIndices.size
     val canBack get() = index > 0
@@ -65,22 +69,33 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         val delta = (now - lastTime).coerceAtLeast(0)
         lastTime = now
         if (finished || paused || needsBoard || delta == 0L) return
-        val before = remaining.secondsUp()
-        if (leadIn > 0) {
-            val used = min(leadIn, delta)
-            elapsed += used
-            leadIn -= used
-            cueCrossing(before, leadIn.secondsUp(), cue)
+        if (zeroRemaining > 0) {
+            if (lastCue != 0) {
+                lastCue = 0
+                cue(0)
+                return
+            }
+            zeroRemaining = (zeroRemaining - delta).coerceAtLeast(0)
+            if (zeroRemaining == 0L) {
+                if (leadIn != null) {
+                    leadIn = null
+                    lastCue = null
+                } else {
+                    move(index + 1)
+                }
+            }
             return
         }
-        val used = min(remaining, delta)
-        phaseMillis += used
-        elapsed += used
-        val after = remaining.secondsUp()
-        cueCrossing(before, after, cue)
-        if (after > 0) return
-        if (current.phase == Phase.HOLD) record(index, Outcome.COMPLETE, phaseMillis)
-        move(index + 1)
+        consumeTime(delta)
+        val seconds = remaining.secondsUp()
+        if (seconds in 0..3 && seconds != lastCue) {
+            lastCue = seconds
+            cue(seconds)
+        }
+        if (seconds == 0) {
+            if (isHolding) record(index, Outcome.COMPLETE, phaseMillis)
+            zeroRemaining = ZERO_CUE_MILLIS.toLong()
+        }
     }
 
     fun confirmBoard(now: Long) {
@@ -88,23 +103,12 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         board = exercise.grip.position
         lastTime = now
         if (current.phase == Phase.CHANGE) move(index + 1)
-        if (current.phase == Phase.HOLD) leadIn = PREP_SECONDS * 1000L
+        leadInIfHolding()
     }
 
     fun pause(now: Long, interrupted: Boolean = false) {
         if (finished) return
-        if (!paused && !needsBoard) {
-            val delta = (now - lastTime).coerceAtLeast(0)
-            if (leadIn > 0) {
-                val used = min(leadIn, delta)
-                elapsed += used
-                leadIn -= used
-            } else {
-                val used = min(remaining, delta)
-                elapsed += used
-                phaseMillis += used
-            }
-        }
+        if (!paused && !needsBoard && zeroRemaining == 0L) consumeTime((now - lastTime).coerceAtLeast(0))
         if (interrupted && isHolding) {
             if (phaseMillis > 0) record(index, Outcome.ABORTED, phaseMillis)
             phaseMillis = 0
@@ -115,7 +119,12 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     fun resume(now: Long) {
         if (finished || !paused || needsBoard) return
-        if (current.phase == Phase.HOLD) leadIn = PREP_SECONDS * 1000L
+        if (zeroRemaining > 0) {
+            zeroRemaining = ZERO_CUE_MILLIS.toLong()
+            lastCue = null
+        } else {
+            leadInIfHolding()
+        }
         lastTime = now
         paused = false
     }
@@ -169,7 +178,9 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     private fun move(target: Int, forward: Boolean = true) {
         phaseMillis = 0
-        leadIn = 0
+        leadIn = null
+        zeroRemaining = 0
+        lastCue = null
         if (target >= steps.size) {
             finished = true
             return
@@ -179,7 +190,10 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     }
 
     private fun leadInIfHolding() {
-        if (!finished && current.phase == Phase.HOLD) leadIn = PREP_SECONDS * 1000L
+        if (!finished && current.phase == Phase.HOLD) {
+            leadIn = PREP_SECONDS * 1000L
+            lastCue = null
+        }
     }
 
     private fun interval(index: Int, outcome: Outcome, millis: Long): Interval {
@@ -194,8 +208,11 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         results[index] = interval(index, outcome, millis)
     }
 
-    private fun cueCrossing(before: Int, after: Int, cue: (Int) -> Unit) {
-        if (after < before && after in 0..3) cue(after)
+    private fun consumeTime(delta: Long) {
+        val used = min(remaining, delta)
+        val countdown = leadIn
+        if (countdown == null) phaseMillis += used else leadIn = countdown - used
+        elapsed += used
     }
 }
 

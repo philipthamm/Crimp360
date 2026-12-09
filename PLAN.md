@@ -2,7 +2,7 @@
 
 ## Goal
 
-Develop **Crimp360**, a standalone Android app for guided hangboard training. The centerpiece is an interactive 3D model of the existing Captain Fingerwood 180. The app automatically guides users through configurable training plans and uses stylized 3D hands to show the symmetrical grip and finger positions specified by the plan. Training data and settings stay on the device. The project is Android-only and excludes user accounts, cloud services, and web apps.
+Develop **Crimp360**, a standalone Android app for guided hangboard training. The centerpiece is an interactive 3D model of the existing Captain Fingerwood 180. The app automatically guides users through configurable training plans and highlights the selected grips in gold on the board. Training data and settings stay on the device. The project is Android-only and excludes user accounts, cloud services, and web apps.
 
 ## Existing References
 
@@ -14,20 +14,20 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Main View
 
-- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Let it rotate slowly at rest and pause that motion while the user interacts with it.
+- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Show it at twice the standard zoom. Let it rotate slowly at rest and pause that motion while the user interacts with it.
 - Let users select and start a workout directly, with easy access to the last-used plan.
 - Provide access to training plans and history through clearly styled buttons with relevant icons while keeping the model view uncluttered.
-- Place the Settings and GitHub icons in the top-right corner as in NetworkCheck.
-- Use **Crimp360** as the app name. Preserve the exact PT wordmark from the other apps and pair it with a dark gray climbing icon.
+- Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
+- Use **Crimp360** as the app name. Use the PT wordmark and climbing icon for the launcher and splash screen.
 
 ### 3D Visualization
 
-- Use a light, minimalist style and preserve the wood appearance of the existing model.
-- Use simple, stylized 3D models for the left and right hands. Position fingers individually and place unused fingers plausibly outside the grip surface. Both hands use the same pocket type or depth, finger combination, and grip technique. The app automatically mirrors the hand positions on the corresponding grips.
+- Preserve the wood appearance of the existing model.
+- Highlight the selected recesses in gold. Both sides share the selected pocket type or depth, finger combination, and grip technique.
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
 - Support both board positions in the model where they affect the available grips. Before the next hang, show any required physical board adjustment and wait for confirmation when needed.
-- Use smooth, automatic camera moves in the workout view. Keep both hands and all active fingers visible, with clear contact points and fingers that stay outside the wood.
-- Demonstrate the direction of the stock board rotation when setting up a workout or changing board positions. Animate the hands releasing and taking the next grip and use a slight side-to-side movement to show the board's depth.
+- Use smooth, automatic camera moves and keep the selected recesses visible in the workout view.
+- Demonstrate the direction of the stock board rotation when setting up a workout or changing board positions. Fade the gold highlight between grips and use a slight side-to-side movement to show the board's depth.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
 - Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerwood 180.
 
@@ -36,7 +36,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - List existing training plans and let users create, name, duplicate, edit, and delete them.
 - A plan consists of an ordered list of exercises. Let users insert, move, duplicate, and delete exercises.
 - Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in kg (0 means body weight, with optional negative values for assistance), hang duration, rest duration, repetitions, sets, and rest between sets. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
-- Let users select the pocket type or depth once, either on the 3D model or from a compact selector. Let users select the finger combination and grip technique once as well. Automatically identify the left and right grips and position both 3D hands. Show changes immediately on the model. The user does not need to position each hand manually.
+- Let users select the pocket type or depth once, either on the 3D model or from a compact selector. Let users select the finger combination and grip technique once as well. Highlight the matching grips and show changes immediately on the model.
 - Detect invalid combinations and time values. Display only anatomically plausible finger combinations. Calculate the total duration before the workout starts.
 - Include at least one editable example plan to demonstrate the app. The example is not an individualized training recommendation.
 - Added weight and grip technique are mandatory editor fields. An exercise description is optional for version 1.
@@ -70,7 +70,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ## Design
 
-Use a light, minimalist design that puts the 3D view first. Keep the branding restrained. Use a neutral background, subdued colors, clear typography, and discreet overlaid controls. During workouts, show a large timer and make key controls easy to reach. Support phones and tablets in portrait and landscape. Avoid dashboards or animations that distract from the grip position.
+Use the NetworkCheck palette and keep the 3D view prominent. Keep the branding restrained. Use a neutral background, subdued colors, clear typography, and discreet overlaid controls. During workouts, show a large timer and make key controls easy to reach. Support phones and tablets in portrait and landscape. Avoid dashboards or animations that distract from the grip position.
 
 ### Mandatory UI Rules for Visual Simplicity
 
@@ -78,7 +78,7 @@ Use a light, minimalist design that puts the 3D view first. Keep the branding re
 - Use the **Crimp360** name and the PT and bouldering logo sparingly. Keep branding subordinate to the content and omit embellishments.
 - Avoid duplicate headings and labels. Use at most one screen title and only when it helps users orient themselves. Avoid repeating information across the header, cards, and content.
 - Use familiar icons for functional actions such as play, pause, back, next, Settings, and GitHub in the NetworkCheck style. Use a short label when an icon is ambiguous. Omit visible labels for self-explanatory icons and retain accessibility labels. Omit decorative icons, emoji, illustrations, badges, and arbitrary symbols.
-- Make the 3D model the main content and maximize the space for the model and hands. Show controls where they are needed. Limit the workout view to the countdown, necessary status and grip information, progress, and controls, with each item shown once.
+- Make the 3D model the main content and maximize the space for the model. Show controls where they are needed. Limit the workout view to the countdown, necessary status and grip information, progress, and controls, with each item shown once.
 - Avoid unnecessary cards, nested containers, dividers, shadows, gradients, and other decoration. Use whitespace, subdued typography, and a clear visual hierarchy.
 - Use compact fields with short labels and a live 3D preview in the editor. Show statistics with clear values, units, and necessary chart labels.
 - Include explanations only for safety, errors, required decisions, or essential clarity, such as a required board adjustment. Keep them brief and contextual. Use additional help only when it is needed and avoid showing it permanently.
@@ -93,17 +93,16 @@ Work through the following tasks in order. Update each checkbox after completing
 - [x] Review the reference repositories and identify reusable model and Android components.
 - [x] Create a standalone Android project with its own app ID, build setup, and test structure.
 - [x] Implement the base layout, navigation, and restrained branding.
-- [x] Define and integrate the **Crimp360** app name and PT logo with a suitable bouldering icon for the launcher, splash and icon assets, and app bar.
+- [x] Define and integrate the **Crimp360** app name and PT logo with a suitable bouldering icon for the launcher and splash assets.
 - [x] Transfer the Settings and GitHub menu bar from NetworkCheck.
 - [x] Transfer automatic and manual release checks and secure APK installation, using a separate release configuration.
 
-### 2 – 3D Model and Hands
+### 2 – 3D Model and Grips
 
 - [x] Bundle the existing hangboard model locally and verify its rendering and existing animation on Android.
 - [x] Implement an interactive 3D viewer with rotation, zoom, and suitable lighting.
 - [x] Record and visually verify symmetrical grip pairs by pocket type or depth and required board position.
-- [x] Integrate simple left and right 3D hands with individually positionable fingers.
-- [x] Implement automatic mirrored hand positioning for the selected pocket type or depth, finger combination, and grip technique. Verify finger contact and hand posture.
+- [x] Highlight the selected grip surfaces in gold in the workout and editor.
 - [x] Implement automatic camera moves and suitable views for two-handed exercises.
 - [x] Structure the model and grip definitions to support additional hangboards later.
 
@@ -134,7 +133,7 @@ Work through the following tasks in order. Update each checkbox after completing
 
 - [x] Test the full flow from creating a plan to viewing its results in history.
 - [x] Test the timer and controls when pausing, skipping, stepping back, and during app interruptions.
-- [x] Visually verify automatic symmetrical 3D hand positions, grip techniques, finger combinations, camera angles, and board positions for all supported grips.
+- [x] Verify the highlighted grip surfaces in both board positions.
 - [x] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
 - [x] Verify rendering and performance on Android phones and tablets.
 - [ ] Check the affected flows for visual simplicity with a short Pixel 5 smoke test. Watch animations at normal speed and capture Pixel 5 screenshots where useful.
@@ -145,7 +144,7 @@ Work through the following tasks in order. Update each checkbox after completing
 
 ## Acceptance Criteria
 
-A user can start **Crimp360** offline, create a custom plan, select the pocket type or depth, finger combination, grip technique, and added weight once per exercise, and save the plan. Both hands automatically show the selected grip. The user can run the entire plan automatically, read all grip positions, weights, and times clearly, and control the workout manually. The actual workout results appear in history. Users can export and import plans and history as JSON while offline. Plans and results persist after a restart. Updates follow the NetworkCheck reference. Additional hangboard models can be added without reimplementing the workout flow. All views use minimal text and avoid duplicate headings, decorative symbols, and unnecessary containers. The 3D view dominates the main and workout screens, with necessary information and controls easy to find.
+A user can start **Crimp360** offline, create a custom plan, select the pocket type or depth, finger combination, grip technique, and added weight once per exercise, and save the plan. The model highlights the selected grips in gold. The user can run the entire plan automatically, read all grip positions, weights, and times clearly, and control the workout manually. The actual workout results appear in history. Users can export and import plans and history as JSON while offline. Plans and results persist after a restart. Updates follow the NetworkCheck reference. Additional hangboard models can be added without reimplementing the workout flow. All views use minimal text and avoid duplicate headings, decorative symbols, and unnecessary containers. The 3D view dominates the main and workout screens, with necessary information and controls easy to find.
 
 ## Assumptions and Open Details
 
