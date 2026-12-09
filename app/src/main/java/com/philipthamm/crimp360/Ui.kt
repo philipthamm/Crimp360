@@ -57,3 +57,33 @@ internal fun Context.iconButton(icon: Int, label: String, action: () -> Unit) =
 internal fun View.padding(horizontal: Int, vertical: Int) {
     setPadding(context.dp(horizontal), context.dp(vertical), context.dp(horizontal), context.dp(vertical))
 }
+
+internal fun Context.exerciseFact(icon: Int, value: String, description: String) =
+    text(value, 14f, PAPER).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        val symbol = requireNotNull(getDrawable(icon)).mutate().apply {
+            setTint(MINT)
+            setBounds(0, 0, dp(18), dp(18))
+        }
+        setCompoundDrawablesRelative(symbol, null, null, null)
+        compoundDrawablePadding = dp(6)
+        contentDescription = description
+        setPadding(0, dp(3), dp(4), dp(3))
+    }
+
+internal fun Context.exerciseProperties(exercise: Exercise) = column().apply {
+    val grip = exercise.grip
+    val fingers = Digit.entries.filter { exercise.fingers and it.bit != 0 }
+    val weight = weightLabel(exercise.weight)
+    addView(line().apply {
+        addView(exerciseFact(R.drawable.ic_grip, grip.title, "Grip, ${grip.title}, ${grip.position.label}"),
+            LinearLayout.LayoutParams(0, -2, 1.2f))
+        addView(exerciseFact(R.drawable.ic_technique, exercise.technique.label, "Technique, ${exercise.technique.label}"),
+            LinearLayout.LayoutParams(0, -2, 1f))
+    })
+    addView(line().apply {
+        addView(exerciseFact(R.drawable.ic_fingers, fingers.joinToString(" · ") { it.label.take(1) },
+            "Fingers, ${fingerLabel(exercise.fingers)}"), LinearLayout.LayoutParams(0, -2, 1.2f))
+        addView(exerciseFact(R.drawable.ic_weight, weight, "Weight, $weight"), LinearLayout.LayoutParams(0, -2, 1f))
+    })
+}

@@ -120,11 +120,6 @@ if (renderer) {
   resize();
 
   function frame(pose) {
-    const zoom = pose.autoRotate ? 2 : 1;
-    if (camera.zoom !== zoom) {
-      camera.zoom = zoom;
-      camera.updateProjectionMatrix();
-    }
     const targetY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.autoRotate ? 0.138 : pose.deep ? 0.065 : 0.125);
     const width = pose.grip ? Math.max(0.24, pose.grip.x * 2 + 0.19) : 0.50;
     const depth = Math.max(0.42, width / (2 * Math.tan(Math.PI * 35 / 360) * Math.min(camera.aspect, 1.18)));
