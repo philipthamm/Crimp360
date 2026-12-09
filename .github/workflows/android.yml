@@ -1,0 +1,144 @@
+name: Android CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Main commit to test and release as a beta
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Android checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
+          persist-credentials: false
+      - name: Select dispatched main commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git rev-list --first-parent origin/main | grep -Fx "$COMMIT"
+          git checkout --detach "$COMMIT"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Verify the bundled 3D viewer
+        run: |
+          npm --prefix viewer ci
+          npm --prefix viewer run build
+          git diff --exit-code -- app/src/main/assets/board/viewer.js
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test, lint, and build
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+
+  beta:
+    name: Publish beta
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: beta-${{ inputs.commit || github.sha }}
+      cancel-in-progress: false
+    environment: beta-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set beta version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$(sed -n 's/^crimp360Version=//p' gradle.properties)"
+          [[ "$base" =~ ^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})$ ]]
+          sequence="$(git rev-list --first-parent --count HEAD)"
+          name="$base-beta.$sequence"
+          tag="v$name"
+          commit="$(git rev-parse HEAD)"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "code=$((2 * sequence))" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          if release="$(gh release view "$tag" --json isDraft,isPrerelease,targetCommitish,assets)"; then
+            jq -e --arg sha "$commit" '.isPrerelease and .targetCommitish == $sha' <<< "$release"
+            if jq -e '.isDraft | not' <<< "$release" >/dev/null; then
+              jq -e '([.assets[] | select(.state == "uploaded") | .name] | sort) == ["Crimp360.apk", "SHA256SUMS"]' <<< "$release"
+              echo 'published=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        if: steps.version.outputs.published != 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        if: steps.version.outputs.published != 'true'
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build release APK
+        if: steps.version.outputs.published != 'true'
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          ./gradlew --no-daemon :app:assembleRelease \
+            "-Pcrimp360VersionName=$VERSION_NAME" "-Pcrimp360VersionCode=$VERSION_CODE"
+      - name: Sign release APK
+        if: steps.version.outputs.published != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CRIMP360_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.CRIMP360_SIGNING_PASSWORD }}
+        run: |
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$work/keystore.p12"
+          printf '%s\n' "$SIGNING_PASSWORD" > "$work/password"
+          unset KEYSTORE_BASE64 SIGNING_PASSWORD
+          CRIMP360_KEYSTORE="$work/keystore.p12" CRIMP360_SIGNING_PASSWORD_FILE="$work/password" tools/sign-release.sh
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs \
+            app/build/outputs/crimp360-release/Crimp360.apk |
+            grep -Fx 'Signer #1 certificate SHA-256 digest: cf752759468e0d47182c18878143df3f5bd79d77dfa5659b03c6871e1297d329'
+      - name: Upload and publish GitHub prerelease
+        if: steps.version.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        working-directory: app/build/outputs/crimp360-release
+        run: |
+          sha256sum --check SHA256SUMS
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$COMMIT" --draft --prerelease --latest=false \
+              --title "Crimp360 ${TAG#v}" --notes "Automated beta build of $COMMIT."
+          fi
+          gh release upload "$TAG" Crimp360.apk SHA256SUMS --clobber
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
