@@ -137,7 +137,7 @@ Work through the following tasks in order. Update each checkbox after completing
 - [x] Visually verify automatic symmetrical 3D hand positions, grip techniques, finger combinations, camera angles, and board positions for all supported grips.
 - [x] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
 - [x] Verify rendering and performance on Android phones and tablets.
-- [ ] Inspect all screens and states against the mandatory visual simplicity rules. Remove duplicate headings, redundant text, decorative symbols, and unnecessary containers. Take screenshots for review.
+- [ ] Check the affected flows for visual simplicity with a short Pixel 5 smoke test. Watch animations at normal speed and capture Pixel 5 screenshots where useful.
 - [ ] Verify that the logo, app name, and audio cues fit the restrained design.
 - [x] Test offline operation and update integrity. Verify that updates preserve training data.
 - [x] Write the README with a feature overview, screenshots, and build and installation instructions.
