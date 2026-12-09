@@ -280,6 +280,7 @@ if (renderer) {
       const duration = action.getClip().duration;
       const target = pose.deep ? duration : 0;
       if (pose !== lastPose) {
+        if (lastPose?.autoRotate && !pose.autoRotate) resumeMotionAt = 0;
         const samePositionDemo = pose.grip && pose.demonstration > (lastPose?.demonstration ?? 0) &&
           (animationTime === undefined || animationTime === target);
         if (samePositionDemo && !reducedMotion.matches) animationTime = duration - target;
