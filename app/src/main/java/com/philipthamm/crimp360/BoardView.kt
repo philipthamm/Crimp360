@@ -1,5 +1,6 @@
 package com.philipthamm.crimp360
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.WebResourceRequest
@@ -17,6 +18,9 @@ internal class BoardView(context: Context) : WebView(context) {
     private var lastExercise: Exercise? = null
     private var lastAutoRotate = false
     private var lastDemonstration = false
+    private var lastLoopAdjustment = false
+    private var lastHanging = false
+    private var lastReducedMotion = false
     private var demonstration = 0
     private var pose = JSONObject().put("deep", false)
 
@@ -62,16 +66,25 @@ internal class BoardView(context: Context) : WebView(context) {
         loadUrl(MODEL_URL)
     }
 
-    fun show(position: Position, exercise: Exercise? = null, autoRotate: Boolean = false, demonstrate: Boolean = false) {
+    fun show(
+        position: Position, exercise: Exercise? = null, autoRotate: Boolean = false, demonstrate: Boolean = false,
+        loopAdjustment: Boolean = false, hanging: Boolean = false,
+    ) {
+        val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
         if (lastPosition == position && lastExercise == exercise &&
-            lastAutoRotate == autoRotate && lastDemonstration == demonstrate) return
+            lastAutoRotate == autoRotate && lastDemonstration == demonstrate &&
+            lastLoopAdjustment == loopAdjustment && lastHanging == hanging && lastReducedMotion == reducedMotion) return
         if (demonstrate && (!lastDemonstration || lastPosition != position)) demonstration++
         lastPosition = position
         lastExercise = exercise
         lastAutoRotate = autoRotate
         lastDemonstration = demonstrate
+        lastLoopAdjustment = loopAdjustment
+        lastHanging = hanging
+        lastReducedMotion = reducedMotion
         val next = JSONObject().put("deep", position == Position.DEEP)
             .put("autoRotate", autoRotate).put("demonstration", demonstration)
+            .put("loopAdjustment", loopAdjustment).put("hanging", hanging).put("reducedMotion", reducedMotion)
         val grip = exercise?.takeIf { it.issue() == null }?.grip
         if (grip != null) {
             next.put("grip", JSONObject()

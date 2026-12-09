@@ -23,9 +23,9 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### 3D Visualization
 
 - Preserve the wood appearance of the existing model.
-- Highlight the selected recesses in gold. Both sides share the selected pocket type or depth, finger combination, and grip technique.
+- Highlight the selected recesses in gold during setup and rest. Pulse them red during an active hang and use steady red with reduced motion. Both sides share the selected pocket type or depth, finger combination, and grip technique.
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
-- Support both board positions in the model where they affect the available grips. Before the next hang, show any required physical board adjustment and wait for confirmation when needed.
+- Support both board positions in the model where they affect the available grips. Ask for confirmation at initial setup. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown.
 - Use smooth, automatic camera moves and keep the selected recesses visible in the workout view.
 - Demonstrate the direction of the stock board rotation when setting up a workout or changing board positions. Fade the gold highlight between grips and use a slight side-to-side movement to show the board's depth.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
@@ -35,7 +35,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 - List existing training plans and let users create, name, duplicate, edit, and delete them.
 - A plan consists of an ordered list of exercises. Let users insert, move, duplicate, and delete exercises.
-- Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in kg (0 means body weight, with optional negative values for assistance), hang duration, rest duration, repetitions, sets, and rest between sets. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
+- Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in kg (0 means body weight, with optional negative values for assistance), optional warm-up, hang duration, rest duration, repetitions, sets, and rest between sets. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
 - Let users select the pocket type or depth once, either on the 3D model or from a compact selector. Let users select the finger combination and grip technique once as well. Highlight the matching grips and show changes immediately on the model.
 - Detect invalid combinations and time values. Display only anatomically plausible finger combinations. Calculate the total duration before the workout starts.
 - Include at least one editable example plan to demonstrate the app. The example is not an individualized training recommendation.
@@ -43,13 +43,14 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Guided Workout
 
-- Let users choose and start a plan. Automatically run the preparation countdown, hangs, rests between repetitions, rests between sets, and exercise transitions.
+- Let users choose and start a plan. Run a configured warm-up once before the first hang of each exercise, or use the five-second preparation countdown when the warm-up is zero. Automatically run hangs, rests between repetitions, rests between sets, and exercise transitions.
 - Always show the current phase, remaining time, set and repetition, current grip, grip technique, added weight, and workout progress. Show the time and phase progress in a large circular timer below the model. Use icons with readable values and accessible labels for exercise properties.
+- Use a red timer ring for active hangs and mint green for rest and pause.
 - During rest, show the next grip and any required board adjustment.
 - Use distinct, soft audio cues. Play a short tone each second for the last three seconds before the end of a phase, then a longer, clearly distinguishable tone at zero. Apply this at least to hangs and relevant countdowns. Let users mute the tones. Vibration is optional.
 - Support pause and resume, previous and next step, skip, and early termination with a confirmation styled like the app. Keep the timer, 3D view, and progress consistent across navigation actions.
 - Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
-- Show a summary at the end. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
+- Show a two-second celebration after every planned hang has been completed. Use static confetti with reduced motion. Open the summary automatically and open it directly when a workout ends early. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
 
 ### History and Statistics
 

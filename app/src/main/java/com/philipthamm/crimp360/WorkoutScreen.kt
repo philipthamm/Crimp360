@@ -111,7 +111,8 @@ internal fun MainActivity.finishWorkout(item: Workout) {
     workoutScreen = null
     AppUpdates.workoutActive = false
     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    showSummary(session)
+    if (session.finished && session.completed == item.totalHolds) showCelebration(session)
+    else showSummary(session)
 }
 
 internal class WorkoutScreen(private val host: MainActivity, private val workout: Workout) {
@@ -225,6 +226,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         val step = workout.current
         val exercise = workout.exercise
         val needsBoard = workout.needsBoard
+        val adjustingBoard = workout.adjustingBoard
+        val hanging = workout.isHolding && !workout.isPaused
         val upcoming = step.phase != Phase.HOLD || needsBoard || workout.displayedPhase == "Resume in"
         phase.setIfChanged(when {
             needsBoard -> "Set the board"
@@ -233,10 +236,10 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         })
         countdown.visibility = if (needsBoard) View.GONE else View.VISIBLE
         timer.setIfChanged(clock(workout.remaining.secondsUp().toLong()))
-        phaseRing.progress = workout.phaseProgress
-        position.visibility = if (needsBoard) View.VISIBLE else View.GONE
+        phaseRing.update(workout.phaseProgress, hanging)
+        position.visibility = if (needsBoard || adjustingBoard) View.VISIBLE else View.GONE
         position.setIfChanged("Turn to ${exercise.grip.position.label.lowercase(Locale.ROOT)}")
-        nextGrip.visibility = if (upcoming && !needsBoard) View.VISIBLE else View.GONE
+        nextGrip.visibility = if (upcoming && !needsBoard && !adjustingBoard) View.VISIBLE else View.GONE
         if (displayedExercise != exercise) {
             displayedExercise = exercise
             properties.removeAllViews()
@@ -254,7 +257,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         pause.setImageResource(if (workout.isPaused) R.drawable.ic_play else R.drawable.ic_pause)
         pause.contentDescription = if (workout.isPaused) "Resume workout" else "Pause workout"
         pause.tooltipText = pause.contentDescription
-        host.board.show(exercise.grip.position, exercise, demonstrate = needsBoard)
+        host.board.show(exercise.grip.position, exercise, demonstrate = needsBoard,
+            loopAdjustment = adjustingBoard, hanging = hanging)
     }
 
     private fun control(action: () -> Unit) {
@@ -286,12 +290,15 @@ private class PhaseRing(context: Context) : View(context) {
     private val arc = Paint(track).apply { color = MINT; strokeCap = Paint.Cap.ROUND }
     private val bounds = RectF()
 
-    var progress = 0f
-        set(value) {
-            if (field == value) return
-            field = value
-            invalidate()
-        }
+    private var progress = 0f
+
+    fun update(fraction: Float, hanging: Boolean) {
+        val color = if (hanging) 0xffff646e.toInt() else MINT
+        if (progress == fraction && arc.color == color) return
+        progress = fraction
+        arc.color = color
+        invalidate()
+    }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
