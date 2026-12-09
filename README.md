@@ -51,13 +51,21 @@ npm --prefix viewer ci
 npm --prefix viewer run build
 ```
 
-The build, Android lint, and 13 JVM tests pass. The example finished offline on Android 14 phone and tablet emulators. A new plan created on the tablet ran to completion and appeared in workout details. On the phone, training data survived a restart, a JSON backup round trip through Android Files, and an APK upgrade signed with the same test key. Android rejected the APK signed with a different key. Testing playback on a physical device and installing an update through GitHub Releases remain release checks.
+The example finished offline on Android 14 phone and tablet emulators. A new plan created on the tablet ran to completion and appeared in workout details. On the phone, training data survived a restart, a JSON backup round trip through Android Files, and an APK upgrade signed with the same test key. Android rejected the APK signed with a different key.
 
 ## App updates
 
 A signed release checks GitHub for updates at launch. A dot on the GitHub icon indicates an available version. **Settings → App updates** offers a manual check and a switch for automatic downloads over unmetered Wi-Fi. Updates verify the published size and SHA-256, the app ID, the new version, and the signing certificate. Android asks for installation permission and confirmation. A workout pauses update installation until it ends.
 
-Run `tools/sign-release.sh` after assembling the release. Set `ANDROID_HOME`, `CRIMP360_KEYSTORE`, and `CRIMP360_SIGNING_PASSWORD_FILE` for the private signing key with alias `crimp360`. The script creates an aligned and signed `Crimp360.apk` and `SHA256SUMS`. Use a stable tag of the form `v<versionName>` and preserve the release signing key across versions. Android treats debug and release builds with different signing keys as different signers.
+Choose **Stable** or **Beta** under **Settings → Update channel**. Stable is the default and offers published stable builds. Beta offers the newest version across both channels. The setting is saved on the device. If you switch from an installed beta to Stable, wait for a stable version newer than the installed build. To opt in from 0.1.0, install the signed beta APK from [GitHub Releases](https://github.com/philipthamm/Crimp360/releases) over the existing installation, then select Beta.
+
+## Continuous integration and releases
+
+[Android CI](https://github.com/philipthamm/Crimp360/actions/workflows/android.yml) verifies the bundled viewer, runs JVM tests and Android lint, and builds the debug APK. The check is required for `main`. Same-repository pull requests are squash-merged automatically after a successful check. Fork pull requests run the same checks and require a maintainer to merge them.
+
+After each merge, CI tests the resulting `main` commit. If the checks pass, it builds, signs, and publishes a GitHub prerelease with `Crimp360.apk` and `SHA256SUMS`. A beta uses the base version in `gradle.properties` and the commit's first-parent sequence number `N` as its `-beta.N` suffix. Its Android version code is `2 × N`. The signing secrets are scoped to the `beta-release` GitHub Actions environment for `main`.
+
+For a manual stable release, use a tested commit on `main`, set `crimp360VersionName` to its stable base version, and set `crimp360VersionCode` to `2 × N + 1`, where `N` is `git rev-list --first-parent --count HEAD`. Assemble with those Gradle properties and run `tools/sign-release.sh`. Set `ANDROID_HOME`, `CRIMP360_KEYSTORE`, and `CRIMP360_SIGNING_PASSWORD_FILE` for the private signing key with alias `crimp360`. Publish the resulting APK and checksum under the stable tag `v<versionName>`. Keep the signing key across releases and advance the base version for subsequent betas.
 
 ## References
 

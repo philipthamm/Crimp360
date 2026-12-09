@@ -253,12 +253,28 @@ class MainActivity : Activity() {
                     setOnCheckedChangeListener { _, value -> settings.edit().putBoolean("sound", value).apply() }
                 })
                 addView(actionRow("App updates", "Version ${BuildConfig.VERSION_NAME}") { AppUpdates.show(this@MainActivity) })
+                addView(actionRow("Update channel", AppUpdates.channel(this@MainActivity).label, action = ::chooseUpdateChannel))
                 if (failure == null) {
                     addView(actionRow("Import JSON", action = ::openImport))
                     addView(actionRow("Export plans and history") { export(null) })
                 }
             }
         }
+    }
+
+    private fun chooseUpdateChannel() {
+        val channels = UpdateChannel.entries
+        val current = AppUpdates.channel(this)
+        AlertDialog.Builder(this).setTitle("Update channel")
+            .setSingleChoiceItems(channels.map(UpdateChannel::label).toTypedArray(), current.ordinal) { dialog, index ->
+                val selected = channels[index]
+                dialog.dismiss()
+                if (selected != current) {
+                    AppUpdates.setChannel(this, selected)
+                    showSettings()
+                    scope.launch { AppUpdates.checkOnOpen(this@MainActivity) }
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     internal fun save(next: Library): Boolean {

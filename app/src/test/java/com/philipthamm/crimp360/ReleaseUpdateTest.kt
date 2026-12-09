@@ -1,5 +1,8 @@
 package com.philipthamm.crimp360
 
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -9,12 +12,17 @@ import java.net.URI
 
 class ReleaseUpdateTest {
     @Test
-    fun onlyNewStableVersionsAreDownloaded() {
+    fun versionsAreOrderedNumericallyWithStableAfterBeta() {
         assertTrue(newerVersion("1.10.0", "1.9.9"))
         assertTrue(newerVersion("1.1.0", "1.0"))
         assertFalse(newerVersion("1.1.0", "1.1.0"))
         assertFalse(newerVersion("1.0.0", "1.1.0"))
         assertFalse(newerVersion("1.2.0-test", "1.1.0"))
+        assertTrue(newerVersion("1.1.1-beta.10", "1.1.1-beta.9"))
+        assertTrue(newerVersion("1.1.1-beta.1", "1.1.0"))
+        assertTrue(newerVersion("1.1.1", "1.1.1-beta.10"))
+        assertFalse(newerVersion("1.1.1-beta.10", "1.1.1"))
+        assertFalse(newerVersion("1.1.1-beta.01", "1.1.0"))
     }
 
     @Test
@@ -22,12 +30,31 @@ class ReleaseUpdateTest {
         val url = "$RELEASES/download/v1.1.0/Crimp360.apk"
         val digest = "sha256:" + "a".repeat(64)
         fun candidate(location: String = url, hash: String = digest, size: Long = 1024, preview: Boolean = false) =
-            releaseAsset("v1.1.0", false, preview, "Crimp360.apk", location, size, hash)
+            releaseAsset("v1.1.0", false, preview, "Crimp360.apk", location, size, hash, UpdateChannel.STABLE)
         assertNotNull(candidate())
         assertNull(candidate(location = "$url?unexpected=true"))
         assertNull(candidate(hash = ""))
         assertNull(candidate(size = 64L * 1024 * 1024))
         assertNull(candidate(preview = true))
+    }
+
+    @Test
+    fun channelsUseReleaseVersionInsteadOfApiOrder() {
+        fun release(version: String, preview: Boolean = false, draft: Boolean = false) = JSONObject()
+            .put("tag_name", "v$version").put("prerelease", preview).put("draft", draft)
+            .put("assets", JSONArray().put(JSONObject().put("name", "Crimp360.apk")
+                .put("browser_download_url", "$RELEASES/download/v$version/Crimp360.apk")
+                .put("size", 1024).put("digest", "sha256:" + "a".repeat(64))))
+        val releases = JSONArray()
+            .put(release("1.2.1-beta.9", preview = true))
+            .put(release("1.2.1-beta.10", preview = true))
+            .put(release("1.2.1-beta.11"))
+            .put(release("1.2.1-beta.12", preview = true, draft = true))
+            .put(release("1.2.0"))
+        assertEquals("1.2.0", newestRelease(releases, UpdateChannel.STABLE)?.version)
+        assertEquals("1.2.1-beta.10", newestRelease(releases, UpdateChannel.BETA)?.version)
+        releases.put(release("1.2.1"))
+        assertEquals("1.2.1", newestRelease(releases, UpdateChannel.BETA)?.version)
     }
 
     @Test

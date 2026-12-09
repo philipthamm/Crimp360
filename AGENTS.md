@@ -10,4 +10,4 @@
 - Use symmetric hand positioning, with one shared grip, finger and technique configuration per exercise.
 - Countdown audio: short pleasant tones at 3, 2 and 1 seconds, then a longer tone at zero; no shrill sounds.
 - Test timer transitions, manual controls, persistence, JSON round trips and update integrity. Inspect screenshots of all affected UI states and update the README with actual screenshots when available.
-- Never mark unverified work complete. Report actual test results and blockers. Do not publish APK releases without approval.
+- Never mark unverified work complete. Report actual test results and blockers. CI publishes beta APKs after successful checks on `main`. Stable APK releases require the owner's approval.

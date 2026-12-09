@@ -47,10 +47,32 @@ internal object AppUpdates {
     private const val NOTIFICATION = 11
     private const val CHANNEL = "updates"
     private const val HOUR = 60 * 60 * 1000L
+    private val selectionLock = Any()
+    @Volatile private var channelGeneration = 0L
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
     fun enabled(context: Context): Boolean = !BuildConfig.DEBUG && prefs(context).getBoolean("enabled", true)
+
+    fun channel(context: Context): UpdateChannel =
+        if (prefs(context).getString("update_channel", null) == UpdateChannel.BETA.name) UpdateChannel.BETA
+        else UpdateChannel.STABLE
+
+    fun setChannel(context: Context, selected: UpdateChannel) {
+        synchronized(selectionLock) {
+            if (channel(context) == selected) return
+            channelGeneration++
+            prefs(context).edit().putString("update_channel", selected.name)
+                .remove("checked").remove("available_version").apply()
+            context.getSystemService(JobScheduler::class.java).apply {
+                cancel(PERIODIC)
+                cancel(NOW)
+                cancel(MANUAL)
+            }
+            clearSession(context, abandon = true)
+            schedule(context)
+        }
+    }
 
     fun availableVersion(context: Context): String? =
         prefs(context).getString("available_version", null)?.takeIf { newerVersion(it, BuildConfig.VERSION_NAME) }
@@ -98,6 +120,7 @@ internal object AppUpdates {
 
     suspend fun checkOnOpen(context: Context) {
         if (BuildConfig.DEBUG) return
+        val (selected, generation) = synchronized(selectionLock) { channel(context) to channelGeneration }
         val network = context.getSystemService(ConnectivityManager::class.java).activeNetwork
         if (network == null) {
             request(context)
@@ -105,19 +128,22 @@ internal object AppUpdates {
         }
         val result = try {
             withContext(Dispatchers.IO) {
-                ReleaseSource(network).latest()?.takeIf { newerVersion(it.version, BuildConfig.VERSION_NAME) }
+                ReleaseSource(network).latest(selected)?.takeIf { newerVersion(it.version, BuildConfig.VERSION_NAME) }
             }
         } catch (failure: CancellationException) {
             throw failure
         } catch (_: Exception) {
             return
         }
-        val state = prefs(context)
-        state.edit().putLong("checked", System.currentTimeMillis())
-            .putString("available_version", result?.version).apply()
-        if (!enabled(context)) return
-        if (result != null) request(context)
-        else if (state.getInt("session", -1) < 0) status(context, "The app is up to date.")
+        synchronized(selectionLock) {
+            if (generation != channelGeneration) return
+            val state = prefs(context)
+            state.edit().putLong("checked", System.currentTimeMillis())
+                .putString("available_version", result?.version).apply()
+            if (!enabled(context)) return
+            if (result != null) request(context)
+            else if (state.getInt("session", -1) < 0) status(context, "The app is up to date.")
+        }
     }
 
     private fun job(context: Context, id: Int): JobInfo.Builder {
@@ -129,36 +155,43 @@ internal object AppUpdates {
 
     fun run(context: Context, source: ReleaseSource, cancelled: AtomicBoolean, manual: Boolean) {
         val prefs = prefs(context)
-        fun active() = !workoutActive && !cancelled.get() && !Thread.currentThread().isInterrupted && (manual || enabled(context))
-        if (!active() || (!manual && (prefs.getLong("retry_after", 0) > System.currentTimeMillis() ||
-                prefs.getString("action", null) == MANUAL_PERMISSION))) return
+        val (selected, generation) = synchronized(selectionLock) { channel(context) to channelGeneration }
+        fun active() = generation == channelGeneration && !workoutActive && !cancelled.get() &&
+            !Thread.currentThread().isInterrupted && (manual || enabled(context))
         val installer = context.packageManager.packageInstaller
-        val current = prefs.getInt("session", -1)
-        if (current >= 0) {
-            val pending = prefs.contains("confirmation")
-            val age = System.currentTimeMillis() - prefs.getLong("session_time", 0)
-            if (installer.getSessionInfo(current) != null && age in 0 until (if (pending) 24 * HOUR else HOUR)) return
-            clearSession(context, abandon = true)
+        synchronized(selectionLock) {
+            if (!active() || (!manual && (prefs.getLong("retry_after", 0) > System.currentTimeMillis() ||
+                    prefs.getString("action", null) == MANUAL_PERMISSION))) return
+            val current = prefs.getInt("session", -1)
+            if (current >= 0) {
+                val pending = prefs.contains("confirmation")
+                val age = System.currentTimeMillis() - prefs.getLong("session_time", 0)
+                if (installer.getSessionInfo(current) != null && age in 0 until (if (pending) 24 * HOUR else HOUR)) return
+                clearSession(context, abandon = true)
+            }
+            if (manual) status(context, "Checking for updates…")
         }
         try {
-            if (manual) status(context, "Checking for updates…")
-            val result = source.latest()?.takeIf { newerVersion(it.version, BuildConfig.VERSION_NAME) }
-            if (!active()) return
-            prefs.edit().putLong("checked", System.currentTimeMillis())
-                .putString("available_version", result?.version).apply()
-            if (result == null) {
-                status(context, "The app is up to date.")
-                return
-            }
-            if (!context.packageManager.canRequestPackageInstalls()) {
-                status(context, "Version ${result.version} is available. Allow installs from this source.",
-                    if (manual) MANUAL_PERMISSION else PERMISSION)
-                notifyUpdate(context)
-                return
+            val candidate = source.latest(selected)?.takeIf { newerVersion(it.version, BuildConfig.VERSION_NAME) }
+            val result = synchronized(selectionLock) {
+                if (!active()) return
+                prefs.edit().putLong("checked", System.currentTimeMillis())
+                    .putString("available_version", candidate?.version).apply()
+                if (candidate == null) {
+                    status(context, "The app is up to date.")
+                    return
+                }
+                if (!context.packageManager.canRequestPackageInstalls()) {
+                    status(context, "Version ${candidate.version} is available. Allow installs from this source.",
+                        if (manual) MANUAL_PERMISSION else PERMISSION)
+                    notifyUpdate(context)
+                    return
+                }
+                status(context, "Downloading version ${candidate.version}…")
+                candidate
             }
             val apk = File.createTempFile("update-", ".apk", context.cacheDir)
             try {
-                status(context, "Downloading version ${result.version}…")
                 source.download(result, apk, ::active)
                 if (!active()) return
                 verifyUpdateApk(context, apk, result)
@@ -174,30 +207,35 @@ internal object AppUpdates {
                             apk.inputStream().use { input -> input.copyTo(output) }
                             session.fsync(output)
                         }
-                        if (!active()) return
-                        check(prefs.edit().putInt("session", id).putLong("session_time", System.currentTimeMillis())
-                            .putBoolean("session_manual", manual).commit())
-                        val resultIntent = Intent(context, UpdateReceiver::class.java)
-                            .setAction(INSTALL_RESULT).putExtra("owned_session", id)
-                        val callback = PendingIntent.getBroadcast(context, id, resultIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                        if (!active()) return
-                        status(context, "Installing version ${result.version}…")
-                        session.commit(callback.intentSender)
-                        committed = true
+                        synchronized(selectionLock) {
+                            if (!active()) return
+                            check(prefs.edit().putInt("session", id).putLong("session_time", System.currentTimeMillis())
+                                .putBoolean("session_manual", manual).commit())
+                            val resultIntent = Intent(context, UpdateReceiver::class.java)
+                                .setAction(INSTALL_RESULT).putExtra("owned_session", id)
+                            val callback = PendingIntent.getBroadcast(context, id, resultIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                            status(context, "Installing version ${result.version}…")
+                            session.commit(callback.intentSender)
+                            committed = true
+                        }
                     }
                 } finally {
                     if (!committed) {
                         runCatching { installer.abandonSession(id) }
-                        if (prefs.getInt("session", -1) == id) clearSession(context)
+                        synchronized(selectionLock) {
+                            if (prefs.getInt("session", -1) == id) clearSession(context)
+                        }
                     }
                 }
             } finally {
                 apk.delete()
             }
         } catch (_: Exception) {
-            if (active()) status(context, if (manual) "The update could not be completed. You can try again."
-                else "The update could not be completed. The app will try again later.")
+            synchronized(selectionLock) {
+                if (active()) status(context, if (manual) "The update could not be completed. You can try again."
+                    else "The update could not be completed. The app will try again later.")
+            }
         }
     }
 

@@ -64,6 +64,8 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Match the appearance and behavior of the Settings and GitHub icons to NetworkCheck.
 - Show the current app version. Support automatic update checks at launch, an update indicator on the GitHub icon, manual checks, and configurable automatic downloads as in the reference implementation.
 - Reuse the reference app's signed release and pre-installation integrity verification approach. Follow Android's standard installation permissions. Defer updates that would interrupt an active workout.
+- Store the Stable or Beta update channel in Settings. Default to Stable. Beta also offers newer stable releases.
+- Require Android CI for pull requests to `main` and automatically merge passing pull requests from this repository. Retest each resulting `main` commit before publishing a signed GitHub beta prerelease.
 - Training and history work offline. Limit network access to designated features such as release checks and the GitHub link.
 
 ## Design
@@ -139,7 +141,7 @@ Work through the following tasks in order. Update each checkbox after completing
 - [ ] Verify that the logo, app name, and audio cues fit the restrained design.
 - [x] Test offline operation and update integrity. Verify that updates preserve training data.
 - [x] Write the README with a feature overview, screenshots, and build and installation instructions.
-- [x] Prepare an installable APK and release build. Publish only after approval.
+- [x] Prepare an installable APK and release build. Publish stable releases only after approval.
 
 ## Acceptance Criteria
 

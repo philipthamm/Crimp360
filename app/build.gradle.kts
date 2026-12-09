@@ -11,8 +11,8 @@ android {
         applicationId = "com.philipthamm.crimp360"
         minSdk = 33
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("crimp360VersionCode").map(String::toInt).orElse(1).get()
+        versionName = providers.gradleProperty("crimp360VersionName").orElse(providers.gradleProperty("crimp360Version")).get()
     }
 
     buildFeatures.buildConfig = true
