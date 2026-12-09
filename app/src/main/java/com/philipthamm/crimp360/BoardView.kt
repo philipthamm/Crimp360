@@ -1,0 +1,99 @@
+package com.philipthamm.crimp360
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+
+@SuppressLint("SetJavaScriptEnabled")
+internal class BoardView(context: Context) : WebView(context) {
+    private var ready = false
+    private var active = true
+    private var lastPosition = Position.SHORT
+    private var lastExercise: Exercise? = null
+    private var pose = JSONObject().put("deep", false)
+
+    init {
+        contentDescription = "Interactive Captain Fingerwood 180 hangboard. Drag to rotate and pinch to zoom."
+        setBackgroundColor(BG)
+        isVerticalScrollBarEnabled = false
+        isHorizontalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+        settings.javaScriptEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.setSupportMultipleWindows(false)
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                val url = request.url
+                if (url.scheme == "https" && url.host == "crimp360.invalid" && url.port == -1) {
+                    val file = url.pathSegments.singleOrNull()
+                    val type = when (file) {
+                        "index.html" -> "text/html"
+                        "viewer.js" -> "application/javascript"
+                        "captain-fingerwood-180.glb" -> "model/gltf-binary"
+                        else -> null
+                    }
+                    if (type != null) {
+                        return WebResourceResponse(type, if (file == "captain-fingerwood-180.glb") null else "UTF-8",
+                            context.assets.open("board/$file"))
+                    }
+                }
+                return WebResourceResponse("text/plain", "UTF-8", 403, "Blocked", emptyMap(),
+                    ByteArrayInputStream(ByteArray(0)))
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url != MODEL_URL) return
+                ready = true
+                applyPose()
+                applyActivity()
+            }
+        }
+        loadUrl(MODEL_URL)
+    }
+
+    fun show(position: Position, exercise: Exercise? = null) {
+        if (lastPosition == position && lastExercise == exercise) return
+        lastPosition = position
+        lastExercise = exercise
+        val next = JSONObject().put("deep", position == Position.DEEP)
+        if (exercise != null && exercise.issue() == null) {
+            val grip = exercise.grip
+            next.put("grip", JSONObject()
+                .put("x", grip.xMillimeters / 1000.0).put("depth", grip.depth / 1000.0).put("inset", grip.inset))
+            next.put("technique", exercise.technique.name)
+            next.put("fingers", JSONArray(Digit.entries.map { exercise.fingers and it.bit != 0 }))
+        }
+        pose = next
+        applyPose()
+    }
+
+    fun setActive(active: Boolean) {
+        if (this.active == active) return
+        this.active = active
+        applyActivity()
+    }
+
+    private fun applyActivity() {
+        if (!ready) return
+        if (active) onResume()
+        evaluateJavascript("window.setBoardViewerActive?.($active)", null)
+        if (!active) onPause()
+    }
+
+    private fun applyPose() {
+        if (ready) evaluateJavascript("window.setBoardPose?.($pose)", null)
+    }
+
+    private companion object {
+        const val MODEL_URL = "https://crimp360.invalid/index.html"
+    }
+}

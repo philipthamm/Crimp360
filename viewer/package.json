@@ -1,0 +1,15 @@
+{
+  "name": "crimp360-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "esbuild scene.js --bundle --minify --legal-comments=none --outfile=../app/src/main/assets/board/viewer.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

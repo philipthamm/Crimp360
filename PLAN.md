@@ -87,58 +87,58 @@ Work through the following tasks in order. Update each checkbox after completing
 
 ### 1 – Project Foundation
 
-- [ ] Review the reference repositories and identify reusable model and Android components.
-- [ ] Create a standalone Android project with its own app ID, build setup, and test structure.
-- [ ] Implement the base layout, navigation, and restrained branding.
-- [ ] Define and integrate the **Crimp360** app name and PT logo with a suitable bouldering icon for the launcher, splash and icon assets, and app bar.
-- [ ] Transfer the Settings and GitHub menu bar from NetworkCheck.
-- [ ] Transfer automatic and manual release checks and secure APK installation, using a separate release configuration.
+- [x] Review the reference repositories and identify reusable model and Android components.
+- [x] Create a standalone Android project with its own app ID, build setup, and test structure.
+- [x] Implement the base layout, navigation, and restrained branding.
+- [x] Define and integrate the **Crimp360** app name and PT logo with a suitable bouldering icon for the launcher, splash and icon assets, and app bar.
+- [x] Transfer the Settings and GitHub menu bar from NetworkCheck.
+- [x] Transfer automatic and manual release checks and secure APK installation, using a separate release configuration.
 
 ### 2 – 3D Model and Hands
 
-- [ ] Bundle the existing hangboard model locally and verify its rendering and existing animation on Android.
-- [ ] Implement an interactive 3D viewer with rotation, zoom, and suitable lighting.
-- [ ] Record and visually verify symmetrical grip pairs by pocket type or depth and required board position.
-- [ ] Integrate simple left and right 3D hands with individually positionable fingers.
-- [ ] Implement automatic mirrored hand positioning for the selected pocket type or depth, finger combination, and grip technique. Verify finger contact and hand posture.
-- [ ] Implement automatic camera moves and suitable views for two-handed exercises.
-- [ ] Structure the model and grip definitions to support additional hangboards later.
+- [x] Bundle the existing hangboard model locally and verify its rendering and existing animation on Android.
+- [x] Implement an interactive 3D viewer with rotation, zoom, and suitable lighting.
+- [x] Record and visually verify symmetrical grip pairs by pocket type or depth and required board position.
+- [x] Integrate simple left and right 3D hands with individually positionable fingers.
+- [x] Implement automatic mirrored hand positioning for the selected pocket type or depth, finger combination, and grip technique. Verify finger contact and hand posture.
+- [x] Implement automatic camera moves and suitable views for two-handed exercises.
+- [x] Structure the model and grip definitions to support additional hangboards later.
 
 ### 3 – Training Plans
 
-- [ ] Implement local storage and management of training plans.
-- [ ] Build an editor for exercise order, durations, repetitions, sets, and added weight.
-- [ ] Provide simple shared controls for pocket type or depth, finger combination, and grip technique. Apply the selections automatically to both hands and update the 3D preview.
-- [ ] Add a preview, input validation, duration calculation, and an example plan.
+- [x] Implement local storage and management of training plans.
+- [x] Build an editor for exercise order, durations, repetitions, sets, and added weight.
+- [x] Provide simple shared controls for pocket type or depth, finger combination, and grip technique. Apply the selections automatically to both hands and update the 3D preview.
+- [x] Add a preview, input validation, duration calculation, and an example plan.
 
 ### 4 – Workout Mode
 
-- [ ] Automate all workout phases with a reliable countdown.
-- [ ] Connect the 3D view, camera moves, and upcoming grip previews to the workout flow.
-- [ ] Implement pause, resume, back, next, skip, and end controls.
-- [ ] Implement the specified audio cues, with one short soft tone per second starting at three seconds and a longer tone at zero. Keep the display on and handle Android interruptions.
-- [ ] Implement workout completion and summarize the intervals actually completed.
+- [x] Automate all workout phases with a reliable countdown.
+- [x] Connect the 3D view, camera moves, and upcoming grip previews to the workout flow.
+- [x] Implement pause, resume, back, next, skip, and end controls.
+- [x] Implement the specified audio cues, with one short soft tone per second starting at three seconds and a longer tone at zero. Keep the display on and handle Android interruptions.
+- [x] Implement workout completion and summarize the intervals actually completed.
 
 ### 5 – History
 
-- [ ] Persist workout results locally, including aborted workouts and skipped intervals.
-- [ ] Build the calendar, history list, and workout detail view.
-- [ ] Build progress statistics from recorded training data, including added weight and grip technique.
-- [ ] Implement JSON import and export for individual plans and for all plans and training history, including format validation and duplicate handling.
-- [ ] Test persistence after plan changes, app restarts, and app updates.
+- [x] Persist workout results locally, including aborted workouts and skipped intervals.
+- [x] Build the calendar, history list, and workout detail view.
+- [x] Build progress statistics from recorded training data, including added weight and grip technique.
+- [x] Implement JSON import and export for individual plans and for all plans and training history, including format validation and duplicate handling.
+- [x] Test persistence after plan changes, app restarts, and app updates.
 
 ### 6 – Integration and Quality
 
 - [ ] Test the full flow from creating a plan to viewing its results in history.
-- [ ] Test the timer and controls when pausing, skipping, stepping back, and during app interruptions.
+- [x] Test the timer and controls when pausing, skipping, stepping back, and during app interruptions.
 - [ ] Visually verify automatic symmetrical 3D hand positions, grip techniques, finger combinations, camera angles, and board positions for all supported grips.
-- [ ] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
+- [x] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
 - [ ] Verify rendering and performance on Android phones and tablets.
 - [ ] Inspect all screens and states against the mandatory visual simplicity rules. Remove duplicate headings, redundant text, decorative symbols, and unnecessary containers. Take screenshots for review.
 - [ ] Verify that the logo, app name, and audio cues fit the restrained design.
-- [ ] Test offline operation and update integrity. Verify that updates preserve training data.
-- [ ] Write the README with a feature overview, screenshots, and build and installation instructions.
-- [ ] Prepare an installable APK and release build. Publish only after approval.
+- [x] Test offline operation and update integrity. Verify that updates preserve training data.
+- [x] Write the README with a feature overview, screenshots, and build and installation instructions.
+- [x] Prepare an installable APK and release build. Publish only after approval.
 
 ## Acceptance Criteria
 

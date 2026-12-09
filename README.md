@@ -2,18 +2,58 @@
 
 Android hangboard training with interactive 3D grip visualization.
 
-## Planned features
+<p>
+  <img src="docs/screenshots/home.png" width="230" alt="Home screen with the Captain Fingerwood 180 and the plan selector">
+  <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with matching finger positions for both hands">
+  <img src="docs/screenshots/workout.png" width="230" alt="Guided workout with the grip, countdown, and playback controls">
+</p>
 
-- Full-screen 3D hangboard with animated camera and stylized hands.
-- Captain Fingerwood 180 support and symmetric grip selection.
-- Custom workout plans, grip techniques, finger selection and additional weight.
-- Automatic workout timer with audio cues and manual controls.
-- Local training history, statistics and JSON import/export.
-- GitHub release updates based on NetworkCheck.
+## Train
 
-## Status
+Choose a plan on the home screen and tap play. Set the physical board to the position shown before confirming. The walkthrough advances through timed hangs and rests. Pause, step back or forward, skip a hang, or end the workout using the controls below the model. An Android interruption pauses training. If it interrupts a hang, the app restarts that hang after a countdown when you resume.
 
-Implementation has not started. See [PLAN.md](PLAN.md) for requirements and implementation tasks, and [AGENTS.md](AGENTS.md) for coding agent instructions.
+Open **Plans** to edit the example, create a plan, or reorder and duplicate exercises. Each exercise has one board position, grip, finger combination, technique, and weight for both hands. A negative weight represents assistance. The example plan demonstrates the controls.
+
+Open **History** to find sessions by date and review completed, skipped, or interrupted hangs. Statistics compare weight only within the same plan, board position, grip, technique, and finger combination. Training duration counts timed phases and excludes paused time and board confirmation. Cumulative hang time counts completed hangs.
+
+<p>
+  <img src="docs/screenshots/history.png" width="230" alt="History calendar and recent training sessions">
+  <img src="docs/screenshots/statistics.png" width="230" alt="Training totals and added-weight trends by grip">
+</p>
+
+## Data
+
+Crimp360 stores plans, workouts, and settings on the device. Share or save one plan from the **Plans** menu, or export plans and history together in **Settings**. Import either JSON format from **Plans** or **Settings**. Import ignores identical records and asks how to handle changed records with matching IDs.
+
+## Build and install
+
+Use Android SDK 35 and JDK 17 or 21. Crimp360 runs on Android 13 and later.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The app bundles the viewer and model. To rebuild the viewer after changing its source, run these commands from the repository root.
+
+```sh
+npm --prefix viewer ci
+npm --prefix viewer run build
+```
+
+The build, Android lint, and 13 JVM tests pass. On an Android 14 phone emulator, the example finished offline and training data survived a restart, a JSON backup round trip through Android Files, and an APK upgrade signed with the same test key. Android rejected the APK signed with a different key. The update download and installation through GitHub Releases still require a published release for end-to-end testing.
+
+## App updates
+
+A signed release checks GitHub for updates at launch. A dot on the GitHub icon indicates an available version. **Settings → App updates** offers a manual check and a switch for automatic downloads over unmetered Wi-Fi. Updates verify the published size and SHA-256, the app ID, the new version, and the signing certificate. Android asks for installation permission and confirmation. A workout pauses update installation until it ends.
+
+Run `tools/sign-release.sh` after assembling the release. Set `ANDROID_HOME`, `CRIMP360_KEYSTORE`, and `CRIMP360_SIGNING_PASSWORD_FILE` for the private signing key with alias `crimp360`. The script creates an aligned and signed `Crimp360.apk` and `SHA256SUMS`. Use a stable tag of the form `v<versionName>` and preserve the release signing key across versions. Android treats debug and release builds with different signing keys as different signers.
+
+## References
+
+The bundled Captain Fingerwood 180 GLB is the approved lightweight model and retains its two-position animation. Grip definitions use the original model geometry and the manufacturer's documented depths. [Model source](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180) · [Manufacturer's guide](https://m.media-amazon.com/images/I/B1qHcoYUfLL.pdf#page=2)
+
+The settings and GitHub controls and the update implementation are based on NetworkCheck. The 3D viewer uses Three.js. Their respective MIT notices are included in the repository and APK. [NetworkCheck notice](licenses/NetworkCheck-MIT.txt) · [Three.js notice](licenses/Three-MIT.txt)
 
 ## License
 

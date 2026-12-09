@@ -1,0 +1,356 @@
+package com.philipthamm.crimp360
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+internal enum class Screen { HOME, PLANS, EDITOR, EXERCISE, WORKOUT, HISTORY, DETAILS, STATS, SUMMARY, SETTINGS }
+
+class MainActivity : Activity() {
+    internal val now: Long get() = SystemClock.elapsedRealtime()
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    internal val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+    internal val store by lazy { LibraryStore(filesDir) }
+    internal val board by lazy { BoardView(this) }
+    internal val cue = Cues()
+    internal lateinit var library: Library
+    internal var draft: Plan? = null
+    internal var editorIndex = 0
+    internal var workout: Workout? = null
+    internal var workoutScreen: WorkoutScreen? = null
+    internal var historyDate: java.time.LocalDate? = null
+    internal var historyMonth: java.time.YearMonth? = null
+    internal var pendingExport: String? = null
+    internal var failure: String? = null
+    private var screen = Screen.HOME
+    private var displayedBoard = false
+    private var updateButton: ImageButton? = null
+    private var badge: View? = null
+    private val updateListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        refreshUpdateBadge()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingExport = savedInstanceState?.getString("pendingExport")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::back)
+        try {
+            library = store.load()
+            val interrupted = store.interrupted()
+            if (interrupted != null) {
+                if (library.history.none { it.id == interrupted.id }) {
+                    val updated = library.copy(history = library.history + interrupted.copy(finished = false))
+                    store.save(updated)
+                    library = updated
+                }
+                store.clearCheckpoint()
+            }
+        } catch (_: Exception) {
+            failure = "The saved training data could not be opened."
+            library = Library(emptyList())
+        }
+        showHome()
+        AppUpdates.prefs(this).registerOnSharedPreferenceChangeListener(updateListener)
+        AppUpdates.schedule(this)
+        scope.launch { AppUpdates.checkOnOpen(this@MainActivity) }
+        openUpdateIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingExport", pendingExport)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openUpdateIntent(intent)
+    }
+
+    private fun openUpdateIntent(intent: Intent) {
+        if (intent.getBooleanExtra(AppUpdates.OPEN_UPDATE, false) && workout == null) AppUpdates.show(this)
+        intent.removeExtra(AppUpdates.OPEN_UPDATE)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (displayedBoard) board.setActive(true)
+        if (workout == null) AppUpdates.resumeAfterPermission(this)
+        workoutScreen?.resumeTicks()
+    }
+
+    override fun onPause() {
+        workout?.let {
+            it.pause(now, interrupted = true)
+            checkpoint(it)
+            workoutScreen?.close()
+            workoutScreen?.paint()
+        }
+        cue.stop()
+        if (displayedBoard) board.setActive(false)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        AppUpdates.prefs(this).unregisterOnSharedPreferenceChangeListener(updateListener)
+        AppUpdates.workoutActive = false
+        workoutScreen?.close()
+        if (displayedBoard || board.parent != null) (board.parent as? ViewGroup)?.removeView(board)
+        board.destroy()
+        cue.release()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        when (screen) {
+            Screen.HOME -> showHome()
+            Screen.EDITOR -> showEditor()
+            Screen.WORKOUT -> showWorkout()
+            else -> Unit
+        }
+    }
+
+    internal fun render(
+        view: Screen, title: String, back: (() -> Unit)? = null, useBoard: Boolean = false,
+        actions: (LinearLayout.() -> Unit)? = null, content: LinearLayout.() -> Unit,
+    ) {
+        if (displayedBoard && !useBoard) board.setActive(false)
+        displayedBoard = useBoard
+        screen = view
+        updateButton = null
+        badge = null
+        val root = column().apply { setBackgroundColor(BG) }
+        root.setOnApplyWindowInsetsListener { target, insets ->
+            val system = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsets.Type.ime())
+            target.setPadding(system.left, system.top, system.right, maxOf(system.bottom, keyboard.bottom))
+            insets
+        }
+        root.addView(line().apply {
+            setPadding(dp(8), 0, dp(8), 0)
+            if (back != null) {
+                addView(iconButton(R.drawable.ic_back, "Back", back))
+            } else if (view == Screen.HOME) {
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(R.drawable.pt_launcher_foreground)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(42), dp(44)))
+            }
+            addView(text(title, 21f, PAPER, bold = true).apply {
+                setPadding(dp(4), 0, 0, 0)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                isAccessibilityHeading = true
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            actions?.invoke(this)
+        }, LinearLayout.LayoutParams(-1, dp(52)))
+        root.content()
+        setContentView(root)
+        root.requestApplyInsets()
+        if (useBoard) board.setActive(true)
+    }
+
+    internal fun attachBoard(parent: ViewGroup, width: Int = -1, height: Int = -1, weight: Float = 0f) {
+        (board.parent as? ViewGroup)?.removeView(board)
+        parent.addView(board, LinearLayout.LayoutParams(width, height, weight))
+    }
+
+    internal val wide: Boolean get() = resources.configuration.screenWidthDp >= 620 &&
+        resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+
+    internal fun showHome() {
+        val selected = library.plans.find { it.id == library.lastPlan } ?: library.plans.firstOrNull()
+        board.show(Position.SHORT)
+        render(Screen.HOME, "Crimp360", useBoard = true, actions = {
+            addView(headerIcon(R.drawable.ic_settings, "Settings", ::showSettings))
+            addView(FrameLayout(this@MainActivity).apply {
+                updateButton = headerIcon(R.drawable.ic_github, "GitHub repository", ::openGitHub)
+                addView(updateButton, FrameLayout.LayoutParams(-1, -1))
+                badge = View(this@MainActivity).apply {
+                    background = panel(MINT, 6)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                addView(badge, FrameLayout.LayoutParams(dp(9), dp(9), Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(7)
+                    marginEnd = dp(7)
+                })
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }) {
+            val model = this
+            attachBoard(model, height = 0, weight = 1f)
+            if (failure != null) addView(text(requireNotNull(failure), 15f, RED).apply { padding(18, 8) })
+            addView(column().apply {
+                setPadding(dp(16), 0, dp(16), dp(12))
+                if (selected != null && failure == null) {
+                    addView(line().apply {
+                        val planSelector = button(selected.name + " ▾") { choosePlan() }.apply {
+                            contentDescription = "Select plan. ${selected.name}"
+                        }
+                        addView(planSelector, LinearLayout.LayoutParams(0, dp(48), 1f))
+                        addView(iconButton(R.drawable.ic_play, "Start ${selected.name}") { start(selected) }.apply {
+                            background = ripple(MINT, 16)
+                            imageTintList = ColorStateList.valueOf(Color.WHITE)
+                        })
+                    })
+                }
+                addView(line().apply {
+                    addView(button("Plans", action = ::showPlans), LinearLayout.LayoutParams(0, dp(48), 1f))
+                    addView(button("History", action = ::showHistory), LinearLayout.LayoutParams(0, dp(48), 1f))
+                })
+            })
+        }
+        refreshUpdateBadge()
+    }
+
+    private fun choosePlan() {
+        val plans = library.plans
+        val checked = plans.indexOfFirst { it.id == library.lastPlan }.coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("Training plan")
+            .setSingleChoiceItems(plans.map(Plan::name).toTypedArray(), checked) { dialog, index ->
+                if (save(library.copy(lastPlan = plans[index].id))) showHome()
+                dialog.dismiss()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    internal fun showSettings() {
+        render(Screen.SETTINGS, "Settings", ::showHome) {
+            scrollBody {
+                addView(Switch(this@MainActivity).apply {
+                    setText(R.string.countdown_sound)
+                    minHeight = dp(52)
+                    isChecked = settings.getBoolean("sound", true)
+                    setOnCheckedChangeListener { _, value -> settings.edit().putBoolean("sound", value).apply() }
+                })
+                addView(actionRow("App updates", "Version ${BuildConfig.VERSION_NAME}") { AppUpdates.show(this@MainActivity) })
+                if (failure == null) {
+                    addView(actionRow("Import JSON", action = ::openImport))
+                    addView(actionRow("Export plans and history") { export(null) })
+                }
+            }
+        }
+    }
+
+    internal fun save(next: Library): Boolean {
+        if (failure != null) return false
+        return try {
+            store.save(next)
+            library = next
+            true
+        } catch (_: Exception) {
+            toast("Training data could not be saved.")
+            false
+        }
+    }
+
+    internal fun checkpoint(item: Workout): Boolean = try {
+        store.checkpoint(item.snapshot())
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    internal fun LinearLayout.scrollBody(content: LinearLayout.() -> Unit) {
+        val inner = column().apply { padding(16, 8); content() }
+        addView(ScrollView(this@MainActivity).apply {
+            isFillViewport = true
+            addView(inner)
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    internal fun actionRow(label: String, detail: String? = null, action: () -> Unit): View = column().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(if (detail == null) 50 else 64)
+        padding(8, 8)
+        background = ripple(BG, 8)
+        isFocusable = true
+        setOnClickListener { action() }
+        addView(text(label, 17f))
+        if (detail != null) addView(text(detail, 14f, MUTED))
+    }
+
+    internal fun button(label: String, primary: Boolean = false, action: () -> Unit): Button =
+        Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            text = label
+            isAllCaps = false
+            textSize = 15f
+            minHeight = dp(48)
+            setTextColor(if (primary) Color.WHITE else MINT)
+            if (primary) background = ripple(MINT, 16)
+            setOnClickListener { action() }
+        }
+
+    private fun headerIcon(icon: Int, label: String, action: () -> Unit): ImageButton =
+        iconButton(icon, label, action).apply {
+            imageTintList = ColorStateList.valueOf(MUTED)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            padding(12, 12)
+            val value = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)
+            setBackgroundResource(value.resourceId)
+        }
+
+    private fun refreshUpdateBadge() {
+        val version = AppUpdates.availableVersion(this)
+        badge?.visibility = if (version == null) View.GONE else View.VISIBLE
+        updateButton?.contentDescription =
+            if (version == null) "GitHub repository" else "Open version $version on GitHub"
+    }
+
+    private fun openGitHub() {
+        val version = AppUpdates.availableVersion(this)
+        val uri = android.net.Uri.parse(if (version == null) REPOSITORY else "$RELEASES/tag/v$version")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            toast("No app can open the GitHub link.")
+        }
+    }
+
+    private fun back() {
+        when (screen) {
+            Screen.HOME -> finish()
+            Screen.PLANS, Screen.HISTORY, Screen.SETTINGS, Screen.SUMMARY -> showHome()
+            Screen.EDITOR -> leaveEditor()
+            Screen.EXERCISE -> showEditor()
+            Screen.WORKOUT -> requestStop()
+            Screen.DETAILS, Screen.STATS -> showHistory()
+        }
+    }
+
+    internal fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    @Deprecated("Uses Android's document picker.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        handleDocumentResult(requestCode, resultCode, data?.data)
+    }
+}
