@@ -10,7 +10,7 @@ Rotate the 3D hangboard to explore its pockets. Gold highlights show where to pl
 
 <p>
   <img src="docs/screenshots/home.png" width="230" alt="The full 3D hangboard on the Crimp360 start screen">
-  <img src="docs/screenshots/board-setup.png" width="230" alt="Workout setup showing which way to turn the hangboard">
+  <img src="docs/screenshots/board-setup.png" width="230" alt="Hangboard setup with a circular countdown and a Board is ready button">
 </p>
 
 ## Build and follow a plan
@@ -19,7 +19,7 @@ Start with the included example or build your own plan. Choose grips, fingers, t
 
 <p>
   <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with a live hangboard preview and warm-up duration">
-  <img src="docs/screenshots/workout.png" width="230" alt="Active hang with red grip highlights, a red circular timer, and exercise icons">
+  <img src="docs/screenshots/workout.png" width="230" alt="Active hang with red grip highlights, a large timer, three workout counters, and exercise icons">
 </p>
 
 ## Review your training

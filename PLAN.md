@@ -138,7 +138,7 @@ Work through the following tasks in order. Update each checkbox after completing
 - [x] Test JSON round trips, invalid files, duplicate handling, and preservation of existing data.
 - [x] Verify rendering and performance on Android phones and tablets.
 - [x] Check the affected flows for visual simplicity with a short Pixel 5 smoke test. Watch animations at normal speed and capture Pixel 5 screenshots where useful.
-- [ ] Verify that the logo, app name, and audio cues fit the restrained design.
+- [x] Verify that the logo, app name, and audio cues fit the restrained design.
 - [x] Test offline operation and update integrity. Verify that updates preserve training data.
 - [x] Present the app features with screenshots in the README and put build instructions in [the development guide](docs/DEVELOPMENT.md).
 - [x] Prepare an installable APK and release build. Publish stable releases only after approval.
