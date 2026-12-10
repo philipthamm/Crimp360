@@ -6,7 +6,7 @@ Guided hangboard training for the Captain Fingerfood 180° on Android. [Download
 
 ## See where to grip
 
-Rotate the 3D hangboard to explore its pockets. Gold highlights show where to place your fingers, and the pockets pulse red while you hang. If a workout calls for a different board position, the model loops the adjustment during the next countdown.
+Rotate the 3D hangboard to explore its pockets. Gold highlights show where to place your fingers. The pockets pulse red and the cord pulls taut while you hang. During a board adjustment, the model shows how the board rises and lowers as the cord winds or unwinds.
 
 <p>
   <img src="docs/screenshots/home.png" width="230" alt="The full 3D hangboard on the Crimp360 start screen">

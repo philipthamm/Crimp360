@@ -8,6 +8,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
@@ -49,6 +50,7 @@ internal fun MainActivity.showWorkout() {
     workoutScreen = view
     render(Screen.WORKOUT, item.plan.name, useBoard = true) {
         if (wide) {
+            board.setWorkoutInset(0f)
             addView(line().apply {
                 addView(column().apply {
                     addView(view.model, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -62,9 +64,7 @@ internal fun MainActivity.showWorkout() {
             }, LinearLayout.LayoutParams(-1, 0, 1f))
         } else {
             addView(view.properties, LinearLayout.LayoutParams(-1, -2))
-            addView(view.model, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(view.clockControls, LinearLayout.LayoutParams(-1, -2))
-            addView(view.controls, LinearLayout.LayoutParams(-1, -2))
+            addView(view.portrait(), LinearLayout.LayoutParams(-1, 0, 1f))
         }
     }
     view.resumeTicks()
@@ -120,7 +120,7 @@ internal fun MainActivity.finishWorkout(item: Workout) {
     AppUpdates.workoutActive = false
     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     if (session.finished) showCelebration(session)
-    else showSummary(session)
+    else showHome()
 }
 
 internal class WorkoutScreen(private val host: MainActivity, private val workout: Workout) {
@@ -133,20 +133,21 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         gravity = Gravity.CENTER
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
-    private val timer = host.text("", 42f, PAPER, bold = true).apply {
+    private val timerSize = if (host.wide) 42 else 55
+    private val timer = host.text("", timerSize.toFloat(), PAPER, bold = true).apply {
         gravity = Gravity.CENTER
         fontFeatureSettings = "tnum"
         includeFontPadding = false
         isSingleLine = true
         padding(18, 0)
-        setAutoSizeTextTypeUniformWithConfiguration(18, 42, 1, TypedValue.COMPLEX_UNIT_SP)
+        setAutoSizeTextTypeUniformWithConfiguration(18, timerSize, 1, TypedValue.COMPLEX_UNIT_SP)
     }
     private val phaseRing = ProgressRing(host, 6)
     private val countdown = FrameLayout(host).apply {
         addView(phaseRing, FrameLayout.LayoutParams(-1, -1))
         addView(timer.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
             FrameLayout.LayoutParams(-1, -1))
-        foreground = host.ripple(Color.TRANSPARENT, 100)
+        foreground = host.ripple(Color.TRANSPARENT, 150)
         isFocusable = true
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(view: View, info: AccessibilityNodeInfo) {
@@ -156,10 +157,9 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         }
         setOnClickListener { togglePause() }
     }
-    private val position = host.text("", 16f, MUTED).apply { gravity = Gravity.CENTER }
+    private val position = host.text("", 14f, MUTED).apply { gravity = Gravity.CENTER }
     val model = FrameLayout(host).apply {
         host.attachBoard(this)
-        addView(position, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
     }
     val properties = host.line().apply {
         gravity = Gravity.END or Gravity.CENTER_VERTICAL
@@ -200,7 +200,11 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
 
     val clockControls = host.column().apply {
         gravity = Gravity.CENTER_HORIZONTAL
-        addView(phase, LinearLayout.LayoutParams(-1, host.dp(32)))
+        addView(host.column().apply {
+            gravity = Gravity.CENTER
+            addView(phase, LinearLayout.LayoutParams(-1, -2))
+            addView(position, LinearLayout.LayoutParams(-1, -2))
+        }, LinearLayout.LayoutParams(-1, host.dp(50)))
         val diameter = host.dp(if (host.wide) 164 else 184)
         addView(countdown, LinearLayout.LayoutParams(diameter, diameter).apply {
             bottomMargin = host.dp(10)
@@ -224,6 +228,36 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             addView(transport, FrameLayout.LayoutParams(-1, -1))
             addView(setupActions, FrameLayout.LayoutParams(-1, -1))
         }, LinearLayout.LayoutParams(-1, host.dp(52)))
+    }
+
+    fun portrait() = FrameLayout(host).apply {
+        addView(model, FrameLayout.LayoutParams(-1, -1))
+        val overlay = host.column().apply {
+            addView(clockControls, LinearLayout.LayoutParams(-1, -2))
+            addView(controls, LinearLayout.LayoutParams(-1, -2))
+        }
+        addView(overlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        overlay.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            // Protect the controls while the WebView catches up with layout changes.
+            model.clipBounds = Rect(0, 0, width, top)
+            host.board.setWorkoutInset((bottom - top).toFloat() / height.coerceAtLeast(1))
+        }
+        addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val width = right - left
+            val height = bottom - top
+            val timerDiameter = minOf(host.dp(280), width * 3 / 4, height * 37 / 100)
+            val counterDiameter = minOf(host.dp(80), width / 5, height * 12 / 100)
+            countdown.resizeSquare(timerDiameter)
+            listOf(sets, reps, hangs).forEach { it.resizeSquare(counterDiameter) }
+        }
+    }
+
+    private fun View.resizeSquare(diameter: Int) {
+        if (layoutParams.width == diameter) return
+        layoutParams = layoutParams.apply {
+            width = diameter
+            height = diameter
+        }
     }
 
     private val beat = object : Runnable {
@@ -302,7 +336,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             pause.contentDescription = action
             pause.tooltipText = action
         }
-        host.board.show(exercise.grip.position, exercise, demonstrate = needsBoard,
+        host.board.show(exercise.grip.position, exercise, workout = true, demonstrate = needsBoard,
             loopAdjustment = needsBoard || adjustingBoard, hanging = hanging)
     }
 
@@ -414,7 +448,7 @@ private class ProgressRing(context: Context, stroke: Int, trackColor: Int = PANE
 }
 
 internal fun MainActivity.showSummary(session: Session) {
-    render(Screen.SUMMARY, if (session.finished) "Workout complete" else "Workout ended", ::showHome) {
+    render(Screen.SUMMARY, "Workout complete", ::showHome) {
         scrollBody {
             addView(text(session.plan.name, 22f, PAPER, true).apply { padding(0, 10) })
             addView(text("${session.completed}/${session.plan.exercises.sumOf { it.holdCount }} hangs", 28f, MINT, true))

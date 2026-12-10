@@ -7,7 +7,7 @@ private const val ZERO_HOLD_MILLIS = 500L
 
 internal enum class Phase(val label: String) {
     PREPARE("Get ready"), HOLD("Hang"), REST("Rest"), SET_REST("Set rest"),
-    TRANSITION("Next exercise"), WARM_UP("Warm-up"), CHANGE("");
+    TRANSITION("Next exercise"), WARM_UP("Warm-up"), CHANGE("Prepare your board");
 }
 
 internal data class Step(val phase: Phase, val seconds: Int, val exercise: Int, val set: Int, val repetition: Int)
