@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.DecimalFormat
@@ -106,12 +107,16 @@ internal fun LinearLayout.addWorkoutProperties(
     }
 
     fun property(icon: Int, title: String, detail: String, number: String = "", stacked: Boolean = false) {
-        val symbol = requireNotNull(context.getDrawable(icon)).mutate().apply {
-            setTint(MINT)
-            val size = context.dp(if (number.isEmpty()) 26 else 20)
-            setBounds(0, 0, size, size)
-        }
-        addView(Button(context).apply {
+        val button = if (number.isEmpty()) ImageButton(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(MINT)
+            scaleType = ImageView.ScaleType.CENTER
+        } else Button(context).apply {
+            val symbol = requireNotNull(context.getDrawable(icon)).mutate().apply {
+                setTint(MINT)
+                val size = context.dp(20)
+                setBounds(0, 0, size, size)
+            }
             text = number
             textSize = if (stacked) 12f else 15f
             setTextColor(PAPER)
@@ -123,23 +128,19 @@ internal fun LinearLayout.addWorkoutProperties(
             setMinimumHeight(0)
             isSingleLine = true
             setPadding(context.dp(8), context.dp(if (stacked) 7 else 0), context.dp(8), 0)
-            background = context.ripple(PANEL, 26)
             stateListAnimator = null
             compoundDrawablePadding = context.dp(1)
-            when {
-                stacked -> {
-                    setCompoundDrawables(null, symbol, null, null)
-                    setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
-                }
-                number.isNotEmpty() -> setCompoundDrawablesRelative(symbol, null, null, null)
-                else -> {
-                    foreground = symbol
-                    foregroundGravity = Gravity.CENTER
-                }
+            if (stacked) {
+                setCompoundDrawables(null, symbol, null, null)
+                setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+            } else {
+                setCompoundDrawablesRelative(symbol, null, null, null)
             }
-            contentDescription = "$title, $detail"
-            setOnClickListener { showProperty(this, title, detail) }
-        }, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply {
+        }
+        button.background = context.ripple(PANEL, 26)
+        button.contentDescription = "$title, $detail"
+        button.setOnClickListener { showProperty(it, title, detail) }
+        addView(button, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply {
             marginStart = context.dp(6)
         })
     }
