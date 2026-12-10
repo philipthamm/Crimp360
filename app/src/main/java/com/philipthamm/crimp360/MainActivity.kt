@@ -121,7 +121,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         AppUpdates.prefs(this).unregisterOnSharedPreferenceChangeListener(updateListener)
-        AppUpdates.workoutActive = false
+        if (workout != null) AppUpdates.releaseWorkout(this)
         workoutScreen?.close()
         if (displayedBoard || board.parent != null) (board.parent as? ViewGroup)?.removeView(board)
         board.destroy()

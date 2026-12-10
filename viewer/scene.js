@@ -31,7 +31,7 @@ stage.add(new HemisphereLight(0xfff8ec, 0xc3b5a2, 2.3));
 light(0xfff3dc, 2.6, -1.2, 1.5, 2);
 light(0xe4eeff, 1.15, 1, 0.1, 0.5);
 
-const gripGold = new Color(0xe9b84a);
+const gripGold = new Color(0xc69b54);
 const gripRed = new Color(0xdb3442);
 const suspensionPoint = new Vector3(0, 0.484, 0.006);
 const cordMotion = {
@@ -72,7 +72,13 @@ function colorGripSurfaces(board) {
                        * step(gripBounds.z, y) * step(y, gripBounds.w);
           float facing = step(-0.15, vGripNormalZ * gripFace) * step(-0.004, z);
           float recess = facing * (1.0 - smoothstep(gripDepth - 0.002, gripDepth, z));
-          diffuseColor.rgb = mix(diffuseColor.rgb, gripTint, gripGlow * gripPulse * inside * recess);`);
+          float gripMask = gripGlow * gripPulse * inside * recess;
+          vec3 tintedGrain = diffuseColor.rgb * (0.66 + 1.2 * gripTint) + 0.13 * gripTint;
+          diffuseColor.rgb = mix(diffuseColor.rgb, tintedGrain, gripMask);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.34, gripMask);`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          metalnessFactor = mix(metalnessFactor, 0.48, gripMask);`);
     };
   });
 }
@@ -128,11 +134,13 @@ if (renderer) {
   const inverseBoardRotation = new Quaternion();
   const cameraTurn = new Quaternion();
   const pivotOffset = new Vector3();
+  const previewFocus = new Vector3();
   let lastPose;
   let litGrip;
   let interaction = false;
   let resumeMotionAt = 0;
   let sway = 0;
+  let homeYawRate = 0.13;
   let lastFrame = 0;
   let time = performance.now();
   let dirty = true;
@@ -191,10 +199,9 @@ if (renderer) {
     const position = new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth);
     if (preview && board) {
       const face = pose.deep ? -1 : 1;
-      const point = new Vector3(preview.offset, 0.005 * face, 0.019 * face);
       const distance = Math.max(0.15, 0.123 / (field * Math.min(1, camera.aspect)));
-      target.copy(board.localToWorld(point.clone()));
-      position.copy(board.localToWorld(point.add(new Vector3(0, 0.009 * face, distance * face))));
+      target.copy(focusGrip(preview, face));
+      position.copy(board.localToWorld(new Vector3(preview.offset, 0.014 * face, (0.019 + distance) * face)));
     }
     if (immediate) {
       camera.position.copy(position);
@@ -216,10 +223,14 @@ if (renderer) {
     }
   }
 
+  function focusGrip(grip, face) {
+    return board.localToWorld(previewFocus.set(grip.offset, 0.005 * face, 0.019 * face));
+  }
+
   function workoutTargetY(depth) {
     const halfHeight = depth * Math.tan(Math.PI * 35 / 360);
     // Let the framing follow part of the deck's travel and keep the lower edge in view.
-    return halfHeight + MathUtils.lerp(0.065, stockBoardY ?? 0.138, 0.65) - 0.066;
+    return halfHeight + MathUtils.lerp(0.065, stockBoardY ?? 0.138, 0.65) - 0.105;
   }
 
   new GLTFLoader().load('captain-fingerwood-180.glb', gltf => {
@@ -290,7 +301,8 @@ if (renderer) {
       const smoothing = 1 - Math.exp(-delta * 5);
       rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
       const direction = MathUtils.euclideanModulo(yaw - rotation.y + Math.PI, 2 * Math.PI) - Math.PI;
-      const angle = animate && pose.home ? (pose.preview ? 0 : delta * 0.13) : direction * smoothing;
+      homeYawRate = MathUtils.lerp(homeYawRate, pose.preview ? 0.075 : 0.13, smoothing);
+      const angle = animate && pose.home ? delta * homeYawRate : direction * smoothing;
       rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
     }
     pivotOffset.copy(suspensionPoint).applyEuler(rotation);
@@ -363,6 +375,14 @@ if (renderer) {
       else if (pose.home && automatic && (pose.preview !== lastPose?.preview || resumeShowcase)) {
         frame(pose, cameraTravelSeconds);
         resumeShowcase = false;
+      }
+      if (pose.preview && automatic) {
+        const focus = focusGrip(pose.preview, pose.deep ? -1 : 1);
+        if (cameraGoal) cameraGoal.target.copy(focus);
+        else {
+          camera.position.add(focus.sub(controls.target));
+          controls.target.add(focus);
+        }
       }
       if (pose.workout && workoutInset > 0 && automatic && (cameraGoal || adjustment.leg)) {
         if (!cameraGoal) frame(pose);

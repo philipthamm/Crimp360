@@ -6,7 +6,7 @@ Guided hangboard training for the Captain Fingerfood 180° on Android. [Download
 
 ## See where to grip
 
-Explore the 3D hangboard with automatic grip close-ups or rotate it by hand. Gold highlights show where to place your fingers. The pockets pulse red and the cord pulls taut while you hang. During a board adjustment, the model shows how the board rises and lowers as the cord winds or unwinds.
+Explore the 3D hangboard with automatic grip close-ups or rotate it by hand. A gold sheen highlights your grips while keeping the wood grain visible. The pockets pulse red and the cord pulls taut while you hang. During a board adjustment, the model shows how the board rises and lowers as the cord winds or unwinds.
 
 <p>
   <img src="docs/screenshots/home.png" width="230" alt="The 3D hangboard, centered plan selector and circular Play button on the home screen">

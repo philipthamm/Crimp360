@@ -1,6 +1,6 @@
-const overviewSeconds = 0.60;
-export const cameraTravelSeconds = 0.70;
-const closeupSeconds = 2;
+const overviewSeconds = 5;
+export const cameraTravelSeconds = 1.5;
+const closeupSeconds = 4;
 
 export class GripShowcase {
   constructor(grips, deep, random = Math.random) {

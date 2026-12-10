@@ -14,7 +14,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Main View
 
-- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Frame the entire board in the overview and rotate it slowly between two-second close-ups of individual grips in shuffled order. Show the board adjustment before featuring a grip on the other face. Pause the automatic motion during interaction and respect reduced motion.
+- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Rotate the board in the overview for five seconds before easing into each close-up. Center each grip for four seconds while the board keeps turning gently, then pull back to the overview. Shuffle the grips and show the board adjustment before featuring a grip on the other face. Pause automatic motion during interaction and respect reduced motion.
 - Center the plan selector above a large Play button styled like the timer ring, with easy access to the last-used plan.
 - Provide access to training plans and history through clearly styled buttons with relevant icons while keeping the model view uncluttered.
 - Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
@@ -63,8 +63,8 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### Settings and Updates
 
 - Match the appearance and behavior of the Settings and GitHub icons to NetworkCheck.
-- Show the current app version. Support automatic update checks at launch, an update indicator on the GitHub icon, manual checks, and configurable automatic downloads as in the reference implementation.
-- Reuse the reference app's signed release and pre-installation integrity verification approach. Follow Android's standard installation permissions. Defer updates that would interrupt an active workout.
+- Show the current app version. Support launch checks, an update indicator on the GitHub icon, manual checks, and configurable automatic background updates over unmetered Wi-Fi.
+- Verify the APK checksum and signing certificate before installing it. Ask for the install permission or confirmation when Android requires it. Defer background updates during workouts.
 - Store the Stable or Beta update channel in Settings. Default to Stable. Beta also offers newer stable releases.
 - Require Android CI for pull requests to `main` and automatically merge passing pull requests from this repository. Retest each resulting `main` commit before publishing a signed GitHub beta prerelease.
 - Training and history work offline. Limit network access to designated features such as release checks and the GitHub link.
