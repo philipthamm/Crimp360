@@ -73,12 +73,12 @@ function colorGripSurfaces(board) {
           float facing = step(-0.15, vGripNormalZ * gripFace) * step(-0.004, z);
           float recess = facing * (1.0 - smoothstep(gripDepth - 0.002, gripDepth, z));
           float gripMask = gripGlow * gripPulse * inside * recess;
-          vec3 tintedGrain = diffuseColor.rgb * (0.66 + 1.2 * gripTint) + 0.13 * gripTint;
+          vec3 tintedGrain = diffuseColor.rgb * (0.66 + 1.2 * gripTint) + 0.23 * gripTint;
           diffuseColor.rgb = mix(diffuseColor.rgb, tintedGrain, gripMask);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor, 0.34, gripMask);`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-          metalnessFactor = mix(metalnessFactor, 0.48, gripMask);`);
+          metalnessFactor = mix(metalnessFactor, 0.38, gripMask);`);
     };
   });
 }
