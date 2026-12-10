@@ -11,7 +11,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.DecimalFormat
@@ -106,19 +105,15 @@ internal fun LinearLayout.addWorkoutProperties(
         Technique.FULL -> R.drawable.ic_full_crimp
     }
 
-    fun property(icon: Int, title: String, detail: String, number: String = "", stacked: Boolean = false) {
-        val button = if (number.isEmpty()) ImageButton(context).apply {
-            setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(MINT)
-            scaleType = ImageView.ScaleType.CENTER
-        } else Button(context).apply {
+    fun property(icon: Int, title: String, detail: String, value: String) {
+        addView(Button(context).apply {
             val symbol = requireNotNull(context.getDrawable(icon)).mutate().apply {
                 setTint(MINT)
                 val size = context.dp(20)
                 setBounds(0, 0, size, size)
             }
-            text = number
-            textSize = if (stacked) 12f else 15f
+            text = value
+            textSize = 12f
             setTextColor(PAPER)
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -127,26 +122,21 @@ internal fun LinearLayout.addWorkoutProperties(
             setMinimumWidth(0)
             setMinimumHeight(0)
             isSingleLine = true
-            setPadding(context.dp(8), context.dp(if (stacked) 7 else 0), context.dp(8), 0)
+            setPadding(context.dp(8), context.dp(7), context.dp(8), 0)
             stateListAnimator = null
             compoundDrawablePadding = context.dp(1)
-            if (stacked) {
-                setCompoundDrawables(null, symbol, null, null)
-                setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
-            } else {
-                setCompoundDrawablesRelative(symbol, null, null, null)
-            }
-        }
-        button.background = context.ripple(PANEL, 26)
-        button.contentDescription = "$title, $detail"
-        button.setOnClickListener { showProperty(it, title, detail) }
-        addView(button, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply {
+            setCompoundDrawables(null, symbol, null, null)
+            setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+            background = context.ripple(PANEL, 26)
+            contentDescription = "$title, $detail"
+            setOnClickListener { showProperty(it, title, detail) }
+        }, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply {
             marginStart = context.dp(6)
         })
     }
 
-    property(R.drawable.ic_weight, "Weight", weightLabel(exercise.weight), load, stacked = true)
-    property(R.drawable.ic_grip, "Edge", exercise.grip.choice)
+    property(R.drawable.ic_weight, "Weight", weightLabel(exercise.weight), load)
+    property(R.drawable.ic_grip, "Edge", exercise.grip.choice, exercise.grip.depth.toString())
     property(R.drawable.ic_fingers, "Fingers", fingerLabel(exercise.fingers), exercise.fingers.countOneBits().toString())
-    property(techniqueIcon, "Grip technique", exercise.technique.label)
+    property(techniqueIcon, "Grip technique", exercise.technique.label, exercise.technique.name.take(1))
 }

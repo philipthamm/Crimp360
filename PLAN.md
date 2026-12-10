@@ -27,7 +27,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
 - Support both board positions in the model where they affect the available grips. Demonstrate the required board adjustment during a ten-second setup countdown, with an option to confirm immediately. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown.
 - Use smooth, automatic camera moves and keep the selected recesses visible in the workout view.
-- Demonstrate the direction of the stock board rotation when setting up a workout or changing board positions. Fade the gold highlight between grips and use a slight side-to-side movement to show the board's depth.
+- Show the board lift and lower while winding or unwinding the cord during an adjustment. Move the model farther from side to side during workouts and show the cord pull taut during hangs and relax at rest. Fade the gold highlight between grips.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
 - Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerfood 180°.
 
@@ -44,13 +44,13 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### Guided Workout
 
 - Let users choose and start a plan. Run a configured warm-up once before the first hang of each exercise, or use the five-second preparation countdown when the warm-up is zero. Automatically run hangs, rests between repetitions, rests between sets, and exercise transitions.
-- Show the current phase and remaining time in a fixed position below the model, with the time and phase progress in a large tappable ring. Show sets, repetitions and completed hangs in smaller rings. Use accessible circular icon buttons for the current edge, fingers, grip technique and signed load, with full values available on tap.
+- Show the current phase and remaining time directly below the visible board, with the time and phase progress in a large tappable ring. Use “Prepare your board” during the initial board setup countdown. Show sets, repetitions and completed hangs in smaller rings. Place the values below the edge, finger, technique and load icons, with full values available on tap.
 - Use a red timer ring for active hangs and mint green for rest and pause.
 - During rest, show the next grip and any required board adjustment.
 - Play soft, fading 500 ms cues at three, two and one seconds and a one-second cue at zero. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Exclude the zero hold and the initial board setup from training time. Let users mute the tones. Vibration is optional.
 - Support pause and resume, previous and next step, skip, and early termination with a confirmation styled like the app. Keep the timer, 3D view, and progress consistent across navigation actions.
 - Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
-- Show a two-second celebration when the plan reaches its end, including when users skip steps. Use static confetti with reduced motion. Open the summary automatically and open it directly when a workout ends early. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
+- Show a two-second celebration when the plan reaches its end, including when users skip steps. Use static confetti with reduced motion and open the summary automatically. After the user confirms an early end, save the workout and return to the home screen. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
 
 ### History and Statistics
 

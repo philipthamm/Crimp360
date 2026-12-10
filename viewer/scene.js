@@ -1,9 +1,10 @@
 import {
   AnimationMixer, Color, DirectionalLight, Group, HemisphereLight,
-  LoopOnce, MathUtils, PerspectiveCamera, Scene, Vector3, Vector4, WebGLRenderer,
+  LoopOnce, MathUtils, PerspectiveCamera, Quaternion, Scene, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { adjustmentLift, adjustmentPause } from './board-motion.mjs';
 
 const background = 0x101719;
 const stage = new Scene();
@@ -31,6 +32,13 @@ light(0xe4eeff, 1.15, 1, 0.1, 0.5);
 
 const gripGold = new Color(0xe9b84a);
 const gripRed = new Color(0xdb3442);
+const suspensionPoint = new Vector3(0, 0.484, 0.006);
+const cordMotion = {
+  cordUp: { value: new Vector3(0, 1, 0) },
+  cordSpan: { value: 0.28 },
+  cordLift: { value: 0 },
+  cordSlack: { value: 0 },
+};
 const highlight = {
   gripBounds: { value: new Vector4() },
   gripFace: { value: 1 },
@@ -68,6 +76,24 @@ function colorGripSurfaces(board) {
   });
 }
 
+function animateCords(board) {
+  board.traverse(part => {
+    if (!part.isMesh || !part.material.name.startsWith('Reepschnur')) return;
+    part.material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, cordMotion);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform vec3 cordUp;
+          uniform float cordSpan, cordLift, cordSlack;`)
+        .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>
+          // Keep the lower end with the deck and cancel deck lift at the anchor.
+          float along = clamp((dot(transformed, cordUp) - 0.07) / cordSpan, 0.0, 1.0);
+          transformed -= cordUp * (cordLift * along);
+          transformed.x += sign(transformed.x) * cordSlack * sin(PI * along);`);
+    };
+  });
+}
+
 let requested = { deep: false };
 window.setBoardPose = pose => { requested = pose; };
 
@@ -86,13 +112,19 @@ if (renderer) {
   controls.update();
 
   let cameraGoal;
+  let workoutInset = 0;
   let board;
   let action;
   let mixer;
   let animationTime;
+  let stockBoardY;
   let rollTime = 0;
   let wasLooping = false;
   let pulseTime = 0;
+  let tension = 0;
+  let lift = 0;
+  const inverseBoardRotation = new Quaternion();
+  const pivotOffset = new Vector3();
   let lastPose;
   let litGrip;
   let interaction = false;
@@ -116,19 +148,35 @@ if (renderer) {
   function resize() {
     const { innerWidth: width, innerHeight: height } = window;
     if (!width || !height) return;
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    dirty = true;
-    if (lastPose) frame(lastPose);
+    fitViewport();
   }
+
+  function fitViewport() {
+    const { innerWidth: width, innerHeight: height } = window;
+    if (!width || !height) return;
+    const bottom = requested.workout ? Math.round(height * workoutInset) : 0;
+    camera.aspect = width / (height - bottom);
+    camera.updateProjectionMatrix();
+    renderer.setViewport(0, bottom, width, height - bottom);
+    frame(requested);
+    dirty = true;
+  }
+
+  window.setWorkoutBoardInset = fraction => {
+    workoutInset = MathUtils.clamp(fraction, 0, 0.85);
+    if (requested.workout) fitViewport();
+  };
   window.addEventListener('resize', resize);
   resize();
 
   function frame(pose) {
-    const targetY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.autoRotate ? 0.138 : pose.deep ? 0.065 : 0.125);
     const width = pose.grip ? Math.max(0.24, pose.grip.x * 2 + 0.19) : 0.50;
-    const depth = Math.max(0.42, width / (2 * Math.tan(Math.PI * 35 / 360) * Math.min(camera.aspect, 1.18)));
+    const field = 2 * Math.tan(Math.PI * 35 / 360);
+    const aboveControls = pose.workout && workoutInset > 0;
+    const depth = Math.max(aboveControls ? 0.51 / field : 0.42, width / (field * Math.min(camera.aspect, 1.18)));
+    const focusY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.autoRotate ? 0.138 : pose.deep ? 0.065 : 0.125);
+    const targetY = aboveControls ? 0.244 : focusY;
     cameraGoal = {
       position: new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth),
       target: new Vector3(0, targetY, 0.005),
@@ -142,6 +190,7 @@ if (renderer) {
       return;
     }
     colorGripSurfaces(board);
+    animateCords(board);
     model.add(gltf.scene);
     mixer = new AnimationMixer(gltf.scene);
     action = mixer.clipAction(gltf.animations[0]);
@@ -186,19 +235,50 @@ if (renderer) {
   }
 
   function moveModel(pose, now, delta, reduce) {
-    if (interaction || now < resumeMotionAt) return false;
     const rotation = model.rotation;
     const previousX = rotation.x;
     const previousY = rotation.y;
-    const animate = !reduce;
-    if (animate && pose.grip) sway += delta;
-    const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * 0.15 : 0;
-    const tilt = animate && pose.grip ? Math.sin(sway * 0.57 + 0.8) * 0.035 : 0;
-    const smoothing = 1 - Math.exp(-delta * 5);
-    rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
-    const angle = animate && pose.autoRotate ? delta * 0.13 : (yaw - rotation.y) * smoothing;
-    rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
+    if (!interaction && now >= resumeMotionAt) {
+      const animate = !reduce;
+      if (animate && pose.grip) sway += delta;
+      const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * (pose.workout ? 0.37 : 0.15) : 0;
+      const tilt = animate && pose.grip ? Math.sin(sway * 0.57 + 0.8) * 0.035 : 0;
+      const smoothing = 1 - Math.exp(-delta * 5);
+      rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
+      const angle = animate && pose.autoRotate ? delta * 0.13 : (yaw - rotation.y) * smoothing;
+      rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
+    }
+    if (pose.workout) {
+      pivotOffset.copy(suspensionPoint).applyEuler(rotation);
+      model.position.copy(suspensionPoint).sub(pivotOffset);
+    } else {
+      model.position.set(0, 0, 0);
+    }
     return Math.abs(rotation.x - previousX) + Math.abs(rotation.y - previousY) > 0.00001;
+  }
+
+  function sampleBoard() {
+    if (stockBoardY !== undefined) board.position.y = stockBoardY;
+    action.time = animationTime;
+    mixer.update(0);
+    stockBoardY = board.position.y;
+    cordMotion.cordUp.value.set(0, 1, 0).applyQuaternion(inverseBoardRotation.copy(board.quaternion).invert());
+    cordMotion.cordSpan.value = suspensionPoint.y - stockBoardY - 0.07;
+    dirty = true;
+  }
+
+  function updateCordMotion(pose, delta, reduce, rolling, rollLift) {
+    const load = pose.hanging && !rolling ? 1 : 0;
+    tension = reduce ? load : MathUtils.damp(tension, load, 10, delta);
+    const target = rollLift - 0.022 * tension;
+    lift = reduce ? target : MathUtils.damp(lift, target, 18, delta);
+    const slackTarget = pose.workout && !rolling ? 0.026 * (1 - tension) : 0;
+    const slack = reduce ? slackTarget : MathUtils.damp(cordMotion.cordSlack.value, slackTarget, 14, delta);
+    if (Math.abs(lift - cordMotion.cordLift.value) > 0.00001 ||
+        Math.abs(slack - cordMotion.cordSlack.value) > 0.00001) dirty = true;
+    board.position.y = stockBoardY + lift;
+    cordMotion.cordLift.value = lift;
+    cordMotion.cordSlack.value = slack;
   }
 
   function render(now) {
@@ -219,19 +299,20 @@ if (renderer) {
         if (animationTime === undefined) animationTime = target;
         if (pose.hanging && !lastPose?.hanging) pulseTime = 0;
         if (pose.deep !== lastPose?.deep) rollTime = 0;
-        if (!lastPose || pose.deep !== lastPose.deep || pose.autoRotate !== lastPose.autoRotate ||
+        if (pose.workout !== lastPose?.workout) fitViewport();
+        else if (!lastPose || pose.deep !== lastPose.deep || pose.autoRotate !== lastPose.autoRotate ||
             pose.grip?.x !== lastPose.grip?.x || pose.grip?.inset !== lastPose.grip?.inset) frame(pose);
         lastPose = pose;
-        action.time = animationTime;
-        mixer.update(0);
-        dirty = true;
+        sampleBoard();
       }
       const change = target - animationTime;
       let nextTime = animationTime;
+      let rollLift = 0;
       if (looping) {
         if (!wasLooping) rollTime = 0;
         nextTime = MathUtils.lerp(duration - target, target, Math.min(1, rollTime / duration));
-        rollTime = (rollTime + delta) % (duration + 0.65);
+        rollLift = adjustmentLift(rollTime, duration, pose.deep);
+        rollTime = (rollTime + delta) % (duration + adjustmentPause);
       } else if (reduce || wasLooping || Math.abs(change) <= delta) {
         nextTime = target;
       } else {
@@ -240,11 +321,11 @@ if (renderer) {
       wasLooping = looping;
       if (animationTime !== nextTime) {
         animationTime = nextTime;
-        action.time = animationTime;
-        mixer.update(0);
-        dirty = true;
+        sampleBoard();
       }
-      updateHighlight(pose, animationTime !== target, delta, reduce);
+      const rolling = animationTime !== target;
+      updateHighlight(pose, rolling, delta, reduce);
+      updateCordMotion(pose, delta, reduce, rolling, rollLift);
       ambient = moveModel(pose, now, delta, reduce);
     }
     if (cameraGoal) {

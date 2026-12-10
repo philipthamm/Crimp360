@@ -44,6 +44,7 @@ jobs:
       - name: Verify the bundled 3D viewer
         run: |
           npm --prefix viewer ci
+          npm --prefix viewer test
           npm --prefix viewer run build
           git diff --exit-code -- app/src/main/assets/board/viewer.js
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5

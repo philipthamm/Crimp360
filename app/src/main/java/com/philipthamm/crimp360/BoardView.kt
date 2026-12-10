@@ -17,11 +17,13 @@ internal class BoardView(context: Context) : WebView(context) {
     private var lastPosition = Position.SHORT
     private var lastExercise: Exercise? = null
     private var lastAutoRotate = false
+    private var lastWorkout = false
     private var lastDemonstration = false
     private var lastLoopAdjustment = false
     private var lastHanging = false
     private var lastReducedMotion = false
     private var demonstration = 0
+    private var workoutInset = 0f
     private var pose = JSONObject().put("deep", false)
 
     init {
@@ -59,6 +61,7 @@ internal class BoardView(context: Context) : WebView(context) {
             override fun onPageFinished(view: WebView, url: String) {
                 if (url != MODEL_URL) return
                 ready = true
+                applyWorkoutInset()
                 applyPose()
                 applyActivity()
             }
@@ -67,23 +70,25 @@ internal class BoardView(context: Context) : WebView(context) {
     }
 
     fun show(
-        position: Position, exercise: Exercise? = null, autoRotate: Boolean = false, demonstrate: Boolean = false,
+        position: Position, exercise: Exercise? = null, autoRotate: Boolean = false, workout: Boolean = false,
+        demonstrate: Boolean = false,
         loopAdjustment: Boolean = false, hanging: Boolean = false,
     ) {
         val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
         if (lastPosition == position && lastExercise == exercise &&
-            lastAutoRotate == autoRotate && lastDemonstration == demonstrate &&
+            lastAutoRotate == autoRotate && lastWorkout == workout && lastDemonstration == demonstrate &&
             lastLoopAdjustment == loopAdjustment && lastHanging == hanging && lastReducedMotion == reducedMotion) return
         if (demonstrate && (!lastDemonstration || lastPosition != position)) demonstration++
         lastPosition = position
         lastExercise = exercise
         lastAutoRotate = autoRotate
+        lastWorkout = workout
         lastDemonstration = demonstrate
         lastLoopAdjustment = loopAdjustment
         lastHanging = hanging
         lastReducedMotion = reducedMotion
         val next = JSONObject().put("deep", position == Position.DEEP)
-            .put("autoRotate", autoRotate).put("demonstration", demonstration)
+            .put("autoRotate", autoRotate).put("workout", workout).put("demonstration", demonstration)
             .put("loopAdjustment", loopAdjustment).put("hanging", hanging).put("reducedMotion", reducedMotion)
         val grip = exercise?.takeIf { it.issue() == null }?.grip
         if (grip != null) {
@@ -98,6 +103,16 @@ internal class BoardView(context: Context) : WebView(context) {
         if (this.active == active) return
         this.active = active
         applyActivity()
+    }
+
+    fun setWorkoutInset(fraction: Float) {
+        if (workoutInset == fraction) return
+        workoutInset = fraction
+        applyWorkoutInset()
+    }
+
+    private fun applyWorkoutInset() {
+        if (ready) evaluateJavascript("window.setWorkoutBoardInset?.($workoutInset)", null)
     }
 
     private fun applyActivity() {
