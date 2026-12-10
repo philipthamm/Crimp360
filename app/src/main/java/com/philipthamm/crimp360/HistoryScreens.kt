@@ -10,8 +10,10 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val Library.completedWorkouts get() = history.filter(Session::finished)
+
 internal fun MainActivity.showHistory() {
-    val sessions = library.history.sortedByDescending(Session::startedAt)
+    val sessions = library.completedWorkouts.sortedByDescending(Session::startedAt)
     val today = LocalDate.now()
     val month = historyMonth ?: YearMonth.from(historyDate ?: today)
     val totals = sessions.groupingBy(Session::localDate).eachCount()
@@ -73,8 +75,7 @@ internal fun MainActivity.showHistory() {
                     16f, MUTED).apply { padding(8, 12) })
             }
             for (item in shown) {
-                val status = if (item.finished) "Completed" else "Ended early"
-                addView(actionRow(item.plan.name, "${item.dateTimeLabel()} · $status") { showDetails(item) })
+                addView(actionRow(item.plan.name, item.dateTimeLabel()) { showDetails(item) })
             }
         }
     }
@@ -109,7 +110,7 @@ private data class WeightKey(val plan: String, val grip: Grip, val technique: Te
 private data class WeightPoint(val time: Long, val kg: Double, val name: String)
 
 internal fun MainActivity.showStats() {
-    val sessions = library.history.sortedBy(Session::startedAt)
+    val sessions = library.completedWorkouts.sortedBy(Session::startedAt)
     val groups = linkedMapOf<WeightKey, MutableList<WeightPoint>>()
     for (session in sessions) {
         val exercised = session.intervals.filter { it.outcome == Outcome.COMPLETE }.map { it.exercise }.distinct()

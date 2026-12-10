@@ -2,7 +2,6 @@ package com.philipthamm.crimp360
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
-import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -16,7 +15,6 @@ import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.Window
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
@@ -45,6 +43,7 @@ internal fun MainActivity.start(plan: Plan) {
     }
     save(library.copy(lastPlan = plan.id))
     workout = item
+    if (settings.getBoolean("sound", true)) cue.prepare()
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     showWorkout()
 }
@@ -55,6 +54,7 @@ internal fun MainActivity.showWorkout() {
     val view = WorkoutScreen(this, item)
     workoutScreen = view
     render(Screen.WORKOUT, item.plan.name, useBoard = true) {
+        addView(view.topControls, LinearLayout.LayoutParams(-1, -2))
         if (wide) {
             board.setWorkoutInset(0f)
             addView(line().apply {
@@ -63,51 +63,22 @@ internal fun MainActivity.showWorkout() {
                     addView(view.clockControls, LinearLayout.LayoutParams(-1, -2))
                 }, LinearLayout.LayoutParams(0, -1, 1.15f))
                 addView(column().apply {
-                    addView(view.properties, LinearLayout.LayoutParams(-1, -2))
                     addView(View(this@showWorkout), LinearLayout.LayoutParams(0, 0, 1f))
                     addView(view.controls, LinearLayout.LayoutParams(-1, -2))
                 }, LinearLayout.LayoutParams(0, -1, 1f))
             }, LinearLayout.LayoutParams(-1, 0, 1f))
         } else {
-            addView(view.properties, LinearLayout.LayoutParams(-1, -2))
             addView(view.portrait(), LinearLayout.LayoutParams(-1, 0, 1f))
         }
     }
     view.resumeTicks()
 }
 
-internal fun MainActivity.requestStop() {
+internal fun MainActivity.endWorkout() {
     val item = workout ?: return
-    if (item.finished) return finishWorkout(item)
-    item.pause(now)
     cue.stop()
-    checkpoint(item)
-    workoutScreen?.paint()
-    val confirmation = Dialog(this)
-    confirmation.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    val title = "End workout?"
-    confirmation.setTitle(title)
-    confirmation.setContentView(column().apply {
-        background = panel(BG, 24)
-        padding(20, 20)
-        addView(text(title, 24f, bold = true).apply { isAccessibilityHeading = true })
-        addView(button("Continue workout", primary = true) {
-            confirmation.dismiss()
-            workoutScreen?.continueWorkout()
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
-        addView(button("End workout") {
-            confirmation.dismiss()
-            item.stop(now)
-            finishWorkout(item)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-    })
-    confirmation.show()
-    confirmation.window?.apply {
-        setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        setLayout(dp(minOf(380, resources.configuration.screenWidthDp - 40)), -2)
-        addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        setDimAmount(0.55f)
-    }
+    item.stop(now)
+    finishWorkout(item)
 }
 
 internal fun MainActivity.finishWorkout(item: Workout) {
@@ -167,9 +138,13 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     val model = FrameLayout(host).apply {
         host.attachBoard(this)
     }
-    val properties = host.line().apply {
+    private val properties = host.line().apply {
         gravity = Gravity.END or Gravity.CENTER_VERTICAL
+    }
+    val topControls = host.line().apply {
         setPadding(host.dp(12), host.dp(4), host.dp(12), 0)
+        addView(host.roundIconButton(R.drawable.ic_stop, "End workout", 0xffae415d.toInt(), host::endWorkout))
+        addView(properties, LinearLayout.LayoutParams(0, -2, 1f))
     }
     private val sets = WorkoutCounter(host, "Sets", 0xff9ec8ff.toInt())
     private val reps = WorkoutCounter(host, "Reps", 0xffe0b2f3.toInt())
@@ -180,8 +155,6 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private val setupActions = host.line().apply {
         gravity = Gravity.CENTER
         addView(confirm, LinearLayout.LayoutParams(-2, -1))
-        addView(host.iconButton(R.drawable.ic_stop, "End workout", host::requestStop),
-            LinearLayout.LayoutParams(host.dp(48), host.dp(48)).apply { marginStart = host.dp(6) })
     }
     private val previous = host.iconButton(R.drawable.ic_previous, "Previous step") {
         control { workout.previous(host.now) }
@@ -189,14 +162,13 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private val pause = host.iconButton(R.drawable.ic_pause, "Pause workout", ::togglePause)
     private val next = host.iconButton(R.drawable.ic_next, "Next step") { control { workout.next(host.now) } }
     private val skip = host.iconButton(R.drawable.ic_skip, "Skip hang") { control { workout.skipHang(host.now) } }
-    private val end = host.iconButton(R.drawable.ic_stop, "End workout", host::requestStop)
     private val progress = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 100
         progressTintList = ColorStateList.valueOf(MINT)
     }
     private val transport = host.line().apply {
         gravity = Gravity.CENTER
-        listOf(previous, pause, next, skip, end).forEach {
+        listOf(previous, pause, next, skip).forEach {
             addView(it, LinearLayout.LayoutParams(host.dp(48), host.dp(48)).apply {
                 marginStart = host.dp(3)
                 marginEnd = host.dp(3)
@@ -300,8 +272,6 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         handler.removeCallbacks(beat)
         propertyPopup?.dismiss()
     }
-
-    fun continueWorkout() = control { workout.resume(host.now) }
 
     private fun togglePause() =
         control { if (workout.isPaused) workout.resume(host.now) else workout.pause(host.now) }
