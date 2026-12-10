@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.SystemClock
@@ -184,7 +185,7 @@ class MainActivity : Activity() {
 
     internal fun showHome() {
         val selected = library.plans.find { it.id == library.lastPlan } ?: library.plans.firstOrNull()
-        board.show(Position.SHORT, autoRotate = true)
+        board.show(Position.SHORT, home = true)
         render(Screen.HOME, "Crimp360", useBoard = true, actions = {
             addView(headerIcon(R.drawable.ic_settings, "Settings", ::showSettings))
             addView(FrameLayout(this@MainActivity).apply {
@@ -206,16 +207,28 @@ class MainActivity : Activity() {
             addView(column().apply {
                 setPadding(dp(20), 0, dp(20), dp(14))
                 if (selected != null && failure == null) {
-                    addView(line().apply {
-                        val planSelector = homeButton(selected.name, R.drawable.ic_expand, ::choosePlan).apply {
-                            contentDescription = "Select plan. ${selected.name}"
-                        }
-                        addView(planSelector, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
+                    addView(homeButton(selected.name, R.drawable.ic_expand, ::choosePlan).apply {
+                        gravity = Gravity.CENTER
+                        maxWidth = dp(320)
+                        contentDescription = "Select plan. ${selected.name}"
+                    }, LinearLayout.LayoutParams(-2, dp(48)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        bottomMargin = dp(8)
+                    })
+                    val diameter = (resources.configuration.screenHeightDp / 4).coerceIn(64, 148)
+                    addView(FrameLayout(this@MainActivity).apply {
+                        addView(ProgressRing(this@MainActivity, 6).apply { update(1f, MINT) },
+                            FrameLayout.LayoutParams(-1, -1))
                         addView(iconButton(R.drawable.ic_play, "Start ${selected.name}") { start(selected) }.apply {
-                            background = ripple(MINT, 24)
-                            imageTintList = ColorStateList.valueOf(BG)
-                        })
-                    }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+                            background = ripple(Color.TRANSPARENT, diameter / 2)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            val inset = (diameter - 48) / 2
+                            padding(inset, inset)
+                        }, FrameLayout.LayoutParams(-1, -1))
+                    }, LinearLayout.LayoutParams(dp(diameter), dp(diameter)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        bottomMargin = dp(12)
+                    })
                 }
                 addView(line().apply {
                     addView(homeButton("Plans", R.drawable.ic_plans, ::showPlans), LinearLayout.LayoutParams(0, dp(48), 1f).apply {
