@@ -159,7 +159,7 @@ if (renderer) {
     fitViewport();
   }
 
-  function fitViewport(pose = lastPose ?? requested) {
+  function fitViewport(pose = lastPose ?? requested, immediate = false) {
     const { innerWidth: width, innerHeight: height } = window;
     if (!width || !height) return;
     const bottom = pose.workout ? Math.round(height * workoutInset) : 0;
@@ -167,23 +167,23 @@ if (renderer) {
     controls.minDistance = pose.home ? 0.15 : 0.20;
     camera.updateProjectionMatrix();
     renderer.setViewport(0, bottom, width, height - bottom);
-    if (!interaction) frame(pose);
+    if (!interaction) frame(pose, 0, immediate);
     dirty = true;
   }
 
   window.setWorkoutBoardInset = fraction => {
     workoutInset = MathUtils.clamp(fraction, 0, 0.85);
-    if (requested.workout) fitViewport();
+    if (requested.workout) fitViewport(requested, true);
   };
   window.addEventListener('resize', resize);
   resize();
 
-  function frame(pose, travel = 0) {
+  function frame(pose, travel = 0, immediate = false) {
     const preview = pose.preview;
     const width = pose.grip ? Math.max(0.24, pose.grip.x * 2 + 0.19) : 0.50;
     const field = 2 * Math.tan(Math.PI * 35 / 360);
     const aboveControls = pose.workout && workoutInset > 0;
-    const depth = aboveControls ? Math.max(0.29, 0.52 / (field * camera.aspect))
+    const depth = aboveControls ? Math.max(0.29, 0.57 / (field * camera.aspect))
       : Math.max(pose.home ? 0.49 / field : 0.42, width / (field * Math.min(camera.aspect, 1.18)));
     const focusY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.home ? 0.238 : pose.deep ? 0.065 : 0.125);
     const targetY = aboveControls ? workoutTargetY(depth) : focusY;
@@ -195,6 +195,12 @@ if (renderer) {
       const distance = Math.max(0.15, 0.123 / (field * Math.min(1, camera.aspect)));
       target.copy(board.localToWorld(point.clone()));
       position.copy(board.localToWorld(point.add(new Vector3(0, 0.009 * face, distance * face))));
+    }
+    if (immediate) {
+      camera.position.copy(position);
+      controls.target.copy(target);
+      cameraGoal = undefined;
+      return;
     }
     cameraGoal = {
       position, target, travel, elapsed: 0,
@@ -351,7 +357,7 @@ if (renderer) {
       updateCordMotion(pose, delta, reduce, rolling, adjustment.lift);
       ambient = moveModel(pose, now, delta, reduce);
 
-      if (pose.workout !== lastPose?.workout) fitViewport(pose);
+      if (pose.workout !== lastPose?.workout) fitViewport(pose, pose.workout);
       else if (pose.home !== lastPose?.home || (!pose.home && (pose.deep !== lastPose?.deep ||
           pose.grip?.x !== lastPose?.grip?.x || pose.grip?.inset !== lastPose?.grip?.inset))) frame(pose);
       else if (pose.home && automatic && (pose.preview !== lastPose?.preview || resumeShowcase)) {
