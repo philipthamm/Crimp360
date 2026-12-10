@@ -3,34 +3,53 @@ package com.philipthamm.crimp360
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.HandlerThread
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 internal class Cues {
+    private val worker = HandlerThread("Workout audio").apply { start() }
+    private val audio = Handler(worker.looper)
     private var short: AudioTrack? = null
     private var long: AudioTrack? = null
 
+    fun prepare() {
+        audio.post {
+            runCatching { track(3) }
+            runCatching { track(0) }
+        }
+    }
+
     fun play(seconds: Int) {
-        runCatching {
-            // Separate tracks let the zero cue finish while the next phase plays a short cue.
-            val cue = if (seconds == 0) long ?: tone(1000, 523.25).also { long = it }
-                else short ?: tone(500, 659.25).also { short = it }
-            cue.stop()
-            cue.reloadStaticData()
-            cue.play()
+        audio.post {
+            runCatching {
+                val cue = track(seconds)
+                cue.stop()
+                cue.reloadStaticData()
+                cue.play()
+            }
         }
     }
 
     fun stop() {
-        listOfNotNull(short, long).forEach { runCatching { it.stop() } }
+        audio.removeCallbacksAndMessages(null)
+        audio.post { listOfNotNull(short, long).forEach { runCatching { it.stop() } } }
     }
 
     fun release() {
-        listOfNotNull(short, long).forEach(AudioTrack::release)
-        short = null
-        long = null
+        audio.removeCallbacksAndMessages(null)
+        audio.post {
+            listOfNotNull(short, long).forEach(AudioTrack::release)
+            worker.quitSafely()
+        }
     }
+
+    // Separate tracks let the zero cue finish while the next phase plays a short cue.
+    private fun track(seconds: Int): AudioTrack =
+        if (seconds == 0) long ?: tone(1000, 523.25).also { long = it }
+        else short ?: tone(500, 659.25).also { short = it }
 
     private fun tone(millis: Int, pitch: Double): AudioTrack {
         val sampleRate = 24000

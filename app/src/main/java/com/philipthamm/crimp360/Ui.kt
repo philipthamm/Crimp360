@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.DecimalFormat
@@ -25,6 +26,7 @@ internal const val MUTED = 0xffaebfba.toInt()
 internal const val MINT = 0xff90e9c3.toInt()
 internal const val RED = 0xffffa69d.toInt()
 internal const val BADGE_GREEN = 0xff35a85c.toInt()
+private const val ROUND_BUTTON_SIZE = 52
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
@@ -57,6 +59,15 @@ internal fun Context.iconButton(icon: Int, label: String, action: () -> Unit) =
         contentDescription = label
         tooltipText = label
         setOnClickListener { action() }
+    }
+
+internal fun Context.roundIconButton(icon: Int, label: String, tint: Int = PAPER, action: () -> Unit) =
+    iconButton(icon, label, action).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(ROUND_BUTTON_SIZE), dp(ROUND_BUTTON_SIZE))
+        background = ripple(PANEL, ROUND_BUTTON_SIZE / 2)
+        imageTintList = ColorStateList.valueOf(tint)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        padding(10, 10)
     }
 
 internal fun View.padding(horizontal: Int, vertical: Int) {
@@ -127,10 +138,10 @@ internal fun LinearLayout.addWorkoutProperties(
             compoundDrawablePadding = context.dp(1)
             setCompoundDrawables(null, symbol, null, null)
             setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
-            background = context.ripple(PANEL, 26)
+            background = context.ripple(PANEL, ROUND_BUTTON_SIZE / 2)
             contentDescription = "$title, $detail"
             setOnClickListener { showProperty(it, title, detail) }
-        }, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply {
+        }, LinearLayout.LayoutParams(context.dp(ROUND_BUTTON_SIZE), context.dp(ROUND_BUTTON_SIZE)).apply {
             marginStart = context.dp(6)
         })
     }

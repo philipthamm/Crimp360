@@ -16,18 +16,18 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 - Give the freely rotatable and zoomable 3D model as much of the screen as possible. Rotate the board in the overview for five seconds before easing into each close-up. Center each grip for four seconds while the board keeps turning gently, then pull back to the overview. Shuffle the grips and show the board adjustment before featuring a grip on the other face. Pause automatic motion during interaction and respect reduced motion.
 - Center the plan selector above a large Play button styled like the timer ring, with easy access to the last-used plan.
-- Provide access to training plans and history through clearly styled buttons with relevant icons while keeping the model view uncluttered.
+- Place circular Plans and History icon buttons in the bottom-left and bottom-right corners. Match the white plan selector and navigation icons to the title. Keep Play green.
 - Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
 - Use **Crimp360** as the app name. Use the PT wordmark and gray carabiner for the launcher and splash screen.
 
 ### 3D Visualization
 
-- Preserve the wood appearance of the existing model.
+- Show natural wood grain and woven cord fibers in close-ups. Use warm and cool spotlights with soft fill to reveal the surface as the model rotates.
 - Highlight the selected recesses in gold during setup and rest. Pulse them red during an active hang and use steady red with reduced motion. Both sides share the selected pocket type or depth, finger combination, and grip technique.
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
 - Support both board positions in the model where they affect the available grips. Demonstrate the required board adjustment during a ten-second setup countdown, with an option to confirm immediately. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown.
 - Frame the wooden board nearly full width above the timer in portrait workouts, keeping it and the selected recesses visible even if the upper cord is cropped.
-- Show the board lift and lower while winding or unwinding the cord during an adjustment. Ease through reversals and interruptions from the current pose. Move the model farther from side to side during workouts and show the cord pull taut during hangs and relax at rest. Fade the gold highlight between grips.
+- Show the board lift and lower while winding or unwinding the cord during an adjustment. Move the board, cord, and upper suspension point together during height corrections. Allow the suspension point to leave the frame in any view. Ease through reversals and interruptions from the current pose. Move the model farther from side to side during workouts and show the cord pull taut during hangs and relax at rest. Fade the gold highlight between grips.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
 - Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerfood 180°.
 
@@ -47,15 +47,15 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Show the current phase and remaining time directly below the visible board, with the time and phase progress in a large tappable ring. Use “Prepare your board” during the initial board setup countdown. Show sets, repetitions and completed hangs in smaller rings. Place the values below the edge, finger, technique and load icons, with full values available on tap.
 - Use a red timer ring for active hangs and mint green for rest and pause.
 - During rest, show the next grip and any required board adjustment.
-- Play soft, fading 500 ms cues at three, two and one seconds and a one-second cue at zero. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Exclude the zero hold and the initial board setup from training time. Let users mute the tones. Vibration is optional.
-- Support pause and resume, previous and next step, skip, and early termination with a confirmation styled like the app. Keep the timer, 3D view, and progress consistent across navigation actions.
+- Play soft, fading 500 ms cues at three, two and one seconds and a one-second cue at zero. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Run cue playback independently of the timer. Exclude the zero hold and the initial board setup from training time. Let users mute the tones. Vibration is optional.
+- Support pause and resume, previous and next step, and skipping. Place a circular Stop button at the top left with a large burgundy square. End the workout on one tap. Keep the timer, 3D view, and progress consistent across navigation actions.
 - Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
-- Show a two-second celebration when the plan reaches its end, including when users skip steps. Use static confetti with reduced motion and open the summary automatically. After the user confirms an early end, save the workout and return to the home screen. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
+- Show a two-second celebration when the plan reaches its end, including when users skip steps. Use static confetti with reduced motion and open the summary automatically. After an early end, save the workout as interrupted and return to the home screen. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
 
 ### History and Statistics
 
 - Record workouts locally with their date, plan name, actual duration, completed exercises, repetitions, hang times, pocket type or depth, finger combination, grip technique, and added weight.
-- Distinguish completed and aborted workouts and record skipped steps. Preserve history even if a plan changes or is deleted.
+- Keep interrupted workouts in local data and show only completed workouts in History, the calendar, and statistics. Record skipped steps and preserve history even if a plan changes or is deleted.
 - Provide a training calendar, chronological history, and a detail view for each workout.
 - Show training frequency, cumulative hang time, workout duration, and trends in added weight by plan, pocket type or depth, and grip technique. Compare only equivalent grip and finger combinations. Time data does not directly measure strength.
 - Preserve local data across restarts and app updates. Support JSON import and export for individual plans and for the complete collection of plans and training history. Use Android to pick, save, and share local files. Validate the format version and contents on import, require confirmation before overwriting existing data, and handle duplicates transparently. Import and export must work offline without an account or cloud service.
@@ -63,6 +63,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### Settings and Updates
 
 - Match the appearance and behavior of the Settings and GitHub icons to NetworkCheck.
+- Give each Settings menu item a leading icon that matches its action.
 - Show the current app version. Support launch checks, an update indicator on the GitHub icon, manual checks, and configurable automatic background updates over unmetered Wi-Fi.
 - Verify the APK checksum and signing certificate before installing it. Ask for the install permission or confirmation when Android requires it. Defer background updates during workouts.
 - Store the Stable or Beta update channel in Settings. Default to Stable. Beta also offers newer stable releases.

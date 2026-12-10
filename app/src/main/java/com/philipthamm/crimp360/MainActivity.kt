@@ -207,9 +207,16 @@ class MainActivity : Activity() {
             addView(column().apply {
                 setPadding(dp(20), 0, dp(20), dp(14))
                 if (selected != null && failure == null) {
-                    addView(homeButton(selected.name, R.drawable.ic_expand, ::choosePlan).apply {
+                    addView(button(selected.name, action = ::choosePlan).apply {
                         gravity = Gravity.CENTER
                         maxWidth = dp(320)
+                        isSingleLine = true
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setTextColor(PAPER)
+                        padding(14, 0)
+                        val indicator = requireNotNull(getDrawable(R.drawable.ic_expand)).mutate().apply { setTint(PAPER) }
+                        setCompoundDrawablesRelativeWithIntrinsicBounds(indicator, null, null, null)
+                        compoundDrawablePadding = dp(10)
                         contentDescription = "Select plan. ${selected.name}"
                     }, LinearLayout.LayoutParams(-2, dp(48)).apply {
                         gravity = Gravity.CENTER_HORIZONTAL
@@ -231,10 +238,9 @@ class MainActivity : Activity() {
                     })
                 }
                 addView(line().apply {
-                    addView(homeButton("Plans", R.drawable.ic_plans, ::showPlans), LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                        marginEnd = dp(8)
-                    })
-                    addView(homeButton("History", R.drawable.ic_history, ::showHistory), LinearLayout.LayoutParams(0, dp(48), 1f))
+                    addView(roundIconButton(R.drawable.ic_plans, "Plans", action = ::showPlans))
+                    addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 0, 1f))
+                    addView(roundIconButton(R.drawable.ic_history, "History", action = ::showHistory))
                 })
             })
         }
@@ -254,17 +260,22 @@ class MainActivity : Activity() {
     internal fun showSettings() {
         render(Screen.SETTINGS, "Settings", ::showHome) {
             scrollBody {
-                addView(Switch(this@MainActivity).apply {
+                addView(settingsRow(R.drawable.ic_sound, Switch(this@MainActivity).apply {
                     setText(R.string.countdown_sound)
+                    setTextColor(PAPER)
+                    textSize = 17f
                     minHeight = dp(52)
                     isChecked = settings.getBoolean("sound", true)
                     setOnCheckedChangeListener { _, value -> settings.edit().putBoolean("sound", value).apply() }
+                }).apply { padding(8, 0) })
+                addView(actionRow("App updates", "Version ${BuildConfig.VERSION_NAME}", R.drawable.ic_update) {
+                    AppUpdates.show(this@MainActivity)
                 })
-                addView(actionRow("App updates", "Version ${BuildConfig.VERSION_NAME}") { AppUpdates.show(this@MainActivity) })
-                addView(actionRow("Update channel", AppUpdates.channel(this@MainActivity).label, action = ::chooseUpdateChannel))
+                addView(actionRow("Update channel", AppUpdates.channel(this@MainActivity).label, R.drawable.ic_channel,
+                    ::chooseUpdateChannel))
                 if (failure == null) {
-                    addView(actionRow("Import JSON", action = ::openImport))
-                    addView(actionRow("Export plans and history") { export(null) })
+                    addView(actionRow("Import JSON", icon = R.drawable.ic_import, action = ::openImport))
+                    addView(actionRow("Export plans and history", icon = R.drawable.ic_export) { export(null) })
                 }
             }
         }
@@ -312,15 +323,28 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
-    internal fun actionRow(label: String, detail: String? = null, action: () -> Unit): LinearLayout = column().apply {
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(if (detail == null) 50 else 64)
-        padding(8, 8)
-        background = ripple(BG, 8)
-        isFocusable = true
-        setOnClickListener { action() }
-        addView(text(label, 17f))
-        if (detail != null) addView(text(detail, 14f, MUTED))
+    internal fun actionRow(label: String, detail: String? = null, icon: Int? = null, action: () -> Unit): LinearLayout {
+        val labels = column().apply {
+            addView(text(label, 17f))
+            if (detail != null) addView(text(detail, 14f, MUTED))
+        }
+        return (if (icon == null) labels else settingsRow(icon, labels)).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(if (detail == null) 50 else 64)
+            padding(8, 8)
+            background = ripple(BG, 8)
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun settingsRow(icon: Int, item: View) = line().apply {
+        addView(ImageView(this@MainActivity).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(MINT)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(24), dp(24)))
+        addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
     }
 
     internal fun button(label: String, primary: Boolean = false, action: () -> Unit): Button =
@@ -337,16 +361,6 @@ class MainActivity : Activity() {
             }
             setOnClickListener { action() }
         }
-
-    private fun homeButton(label: String, icon: Int, action: () -> Unit) = button(label, action = action).apply {
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        isSingleLine = true
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        padding(14, 0)
-        val symbol = requireNotNull(getDrawable(icon)).mutate().apply { setTint(MINT) }
-        setCompoundDrawablesRelativeWithIntrinsicBounds(symbol, null, null, null)
-        compoundDrawablePadding = dp(10)
-    }
 
     private fun headerIcon(icon: Int, label: String, action: () -> Unit): ImageButton =
         iconButton(icon, label, action).apply {
@@ -381,7 +395,7 @@ class MainActivity : Activity() {
             Screen.PLANS, Screen.HISTORY, Screen.SETTINGS, Screen.SUMMARY -> showHome()
             Screen.EDITOR -> leaveEditor()
             Screen.EXERCISE -> showEditor()
-            Screen.WORKOUT -> requestStop()
+            Screen.WORKOUT -> endWorkout()
             Screen.DETAILS, Screen.STATS -> showHistory()
         }
     }

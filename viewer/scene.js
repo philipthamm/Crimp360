@@ -1,6 +1,6 @@
 import {
-  AnimationMixer, Color, DirectionalLight, Group, HemisphereLight,
-  LoopOnce, MathUtils, PerspectiveCamera, Quaternion, Scene, Vector3, Vector4, WebGLRenderer,
+  AnimationMixer, Color, Group, HemisphereLight, LoopOnce, MathUtils, PerspectiveCamera,
+  Quaternion, Scene, SpotLight, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -21,15 +21,16 @@ try {
   status.textContent = '3D rendering is unavailable on this device.';
 }
 
-function light(color, intensity, x, y, z) {
-  const item = new DirectionalLight(color, intensity);
+function spotlight(color, intensity, x, y, z, angle, softness) {
+  const item = new SpotLight(color, intensity, 1.6, angle, softness);
   item.position.set(x, y, z);
-  stage.add(item);
+  item.target.position.set(x * 0.22, 0.105, 0);
+  stage.add(item, item.target);
 }
 
-stage.add(new HemisphereLight(0xfff8ec, 0xc3b5a2, 2.3));
-light(0xfff3dc, 2.6, -1.2, 1.5, 2);
-light(0xe4eeff, 1.15, 1, 0.1, 0.5);
+stage.add(new HemisphereLight(0xfff7ee, 0xc2c4cd, 1.9));
+spotlight(0xffca8e, 3.0, -0.36, 0.50, 0.48, 0.43, 0.63);
+spotlight(0xa6c9ff, 2.0, 0.43, 0.32, -0.43, 0.54, 0.79);
 
 const gripGold = new Color(0xc69b54);
 const gripRed = new Color(0xdb3442);
@@ -37,7 +38,7 @@ const suspensionPoint = new Vector3(0, 0.484, 0.006);
 const cordMotion = {
   cordUp: { value: new Vector3(0, 1, 0) },
   cordSpan: { value: 0.28 },
-  cordLift: { value: 0 },
+  cordLoad: { value: 0 },
   cordSlack: { value: 0 },
 };
 const highlight = {
@@ -91,11 +92,11 @@ function animateCords(board) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           uniform vec3 cordUp;
-          uniform float cordSpan, cordLift, cordSlack;`)
+          uniform float cordSpan, cordLoad, cordSlack;`)
         .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>
-          // Keep the lower end with the deck and cancel deck lift at the anchor.
+          // Hanging tension leaves the anchor in place. Board adjustments move the entire assembly.
           float along = clamp((dot(transformed, cordUp) - 0.07) / cordSpan, 0.0, 1.0);
-          transformed -= cordUp * (cordLift * along);
+          transformed -= cordUp * (cordLoad * along);
           transformed.x += sign(transformed.x) * cordSlack * sin(PI * along);`);
     };
   });
@@ -130,9 +131,10 @@ if (renderer) {
   let resumeShowcase = false;
   let pulseTime = 0;
   let tension = 0;
-  let lift = 0;
+  let adjustmentOffset = 0;
   const inverseBoardRotation = new Quaternion();
   const cameraTurn = new Quaternion();
+  const anchor = new Vector3();
   const pivotOffset = new Vector3();
   const previewFocus = new Vector3();
   let lastPose;
@@ -230,7 +232,7 @@ if (renderer) {
   function workoutTargetY(depth) {
     const halfHeight = depth * Math.tan(Math.PI * 35 / 360);
     // Let the framing follow part of the deck's travel and keep the lower edge in view.
-    return halfHeight + MathUtils.lerp(0.065, stockBoardY ?? 0.138, 0.65) - 0.105;
+    return halfHeight + MathUtils.lerp(0.065, (stockBoardY ?? 0.138) + adjustmentOffset, 0.65) - 0.105;
   }
 
   new GLTFLoader().load('captain-fingerwood-180.glb', gltf => {
@@ -305,8 +307,10 @@ if (renderer) {
       const angle = animate && pose.home ? delta * homeYawRate : direction * smoothing;
       rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
     }
-    pivotOffset.copy(suspensionPoint).applyEuler(rotation);
-    model.position.copy(suspensionPoint).sub(pivotOffset);
+    anchor.copy(suspensionPoint);
+    anchor.y += adjustmentOffset;
+    pivotOffset.copy(anchor).applyEuler(rotation);
+    model.position.copy(anchor).sub(pivotOffset);
     return Math.abs(rotation.x - previousX) + Math.abs(rotation.y - previousY) > 0.00001;
   }
 
@@ -323,14 +327,16 @@ if (renderer) {
   function updateCordMotion(pose, delta, reduce, rolling, rollLift) {
     const load = pose.hanging && !rolling ? 1 : 0;
     tension = reduce ? load : MathUtils.damp(tension, load, 10, delta);
-    const target = rollLift - 0.022 * tension;
-    lift = reduce ? target : MathUtils.damp(lift, target, 18, delta);
+    const offset = reduce ? rollLift : MathUtils.damp(adjustmentOffset, rollLift, 18, delta);
+    const loadOffset = -0.022 * tension;
     const slackTarget = pose.workout && !rolling ? 0.026 * (1 - tension) : 0;
     const slack = reduce ? slackTarget : MathUtils.damp(cordMotion.cordSlack.value, slackTarget, 14, delta);
-    if (Math.abs(lift - cordMotion.cordLift.value) > 0.00001 ||
+    if (Math.abs(offset - adjustmentOffset) > 0.00001 ||
+        Math.abs(loadOffset - cordMotion.cordLoad.value) > 0.00001 ||
         Math.abs(slack - cordMotion.cordSlack.value) > 0.00001) dirty = true;
-    board.position.y = stockBoardY + lift;
-    cordMotion.cordLift.value = lift;
+    adjustmentOffset = offset;
+    board.position.y = stockBoardY + adjustmentOffset + loadOffset;
+    cordMotion.cordLoad.value = loadOffset;
     cordMotion.cordSlack.value = slack;
   }
 
