@@ -5,7 +5,7 @@
 - Make reasonable technical decisions independently; document only meaningful decisions and blockers. Do not introduce a separate spec-driven workflow.
 - Use English exclusively for app text, source code, identifiers, comments, commit messages, and documentation.
 - Build Android only; keep workouts, settings and history local and usable offline.
-- The repository owner has approved including the Captain Fingerwood 180 model, its materials, and its animations in this public repository and the app. Reuse the NetworkCheck UI and update implementation where permitted. Verify rights before publishing other assets from private repositories. Never commit secrets or signing keys.
+- The repository owner has approved including the Captain Fingerfood 180° model, its materials, and its animations in this public repository and the app. Reuse the NetworkCheck UI and update implementation where permitted. Verify rights before publishing other assets from private repositories. Never commit secrets or signing keys.
 - Keep the UI extremely clean: no duplicate headings, redundant text, decorative symbols, unnecessary cards or explanatory blocks. Prioritize the full-screen 3D model, clear timer and essential controls. Preserve accessibility and necessary safety/error messages.
 - Highlight symmetric grips in gold on the 3D model. Keep one shared grip, finger and technique configuration per exercise.
 - Countdown audio: short pleasant tones at 3, 2 and 1 seconds, then a longer tone at zero; no shrill sounds.

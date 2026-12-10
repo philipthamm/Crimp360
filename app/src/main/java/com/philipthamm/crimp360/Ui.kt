@@ -6,11 +6,17 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.roundToInt
 
 internal const val BG = 0xff101719.toInt()
@@ -86,4 +92,61 @@ internal fun Context.exerciseProperties(exercise: Exercise) = column().apply {
             "Fingers, ${fingerLabel(exercise.fingers)}"), LinearLayout.LayoutParams(0, -2, 1.2f))
         addView(exerciseFact(R.drawable.ic_weight, weight, "Weight, $weight"), LinearLayout.LayoutParams(0, -2, 1f))
     })
+}
+
+internal fun LinearLayout.addWorkoutProperties(
+    exercise: Exercise,
+    showProperty: (View, String, String) -> Unit,
+) {
+    val load = if (exercise.weight == 0.0) "+0" else
+        DecimalFormat("+0.##;-0.##", DecimalFormatSymbols(Locale.ROOT)).format(exercise.weight)
+    val techniqueIcon = when (exercise.technique) {
+        Technique.OPEN -> R.drawable.ic_open_hand
+        Technique.HALF -> R.drawable.ic_half_crimp
+        Technique.FULL -> R.drawable.ic_full_crimp
+    }
+
+    fun property(icon: Int, title: String, detail: String, number: String = "", stacked: Boolean = false) {
+        val button = if (number.isEmpty()) ImageButton(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(MINT)
+            scaleType = ImageView.ScaleType.CENTER
+        } else Button(context).apply {
+            val symbol = requireNotNull(context.getDrawable(icon)).mutate().apply {
+                setTint(MINT)
+                val size = context.dp(20)
+                setBounds(0, 0, size, size)
+            }
+            text = number
+            textSize = if (stacked) 12f else 15f
+            setTextColor(PAPER)
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            minWidth = 0
+            minHeight = 0
+            setMinimumWidth(0)
+            setMinimumHeight(0)
+            isSingleLine = true
+            setPadding(context.dp(8), context.dp(if (stacked) 7 else 0), context.dp(8), 0)
+            stateListAnimator = null
+            compoundDrawablePadding = context.dp(1)
+            if (stacked) {
+                setCompoundDrawables(null, symbol, null, null)
+                setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
+            } else {
+                setCompoundDrawablesRelative(symbol, null, null, null)
+            }
+        }
+        button.background = context.ripple(PANEL, 26)
+        button.contentDescription = "$title, $detail"
+        button.setOnClickListener { showProperty(it, title, detail) }
+        addView(button, LinearLayout.LayoutParams(context.dp(52), context.dp(52)).apply {
+            marginStart = context.dp(6)
+        })
+    }
+
+    property(R.drawable.ic_weight, "Weight", weightLabel(exercise.weight), load, stacked = true)
+    property(R.drawable.ic_grip, "Edge", exercise.grip.choice)
+    property(R.drawable.ic_fingers, "Fingers", fingerLabel(exercise.fingers), exercise.fingers.countOneBits().toString())
+    property(techniqueIcon, "Grip technique", exercise.technique.label)
 }
