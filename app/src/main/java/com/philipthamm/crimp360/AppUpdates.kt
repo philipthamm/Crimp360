@@ -35,7 +35,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal object AppUpdates {
-    @Volatile var workoutActive = false
+    @Volatile private var workoutActive = false
+    private var deferredAutomatic = false
+    private var deferredManual = false
 
     const val INSTALL_RESULT = "com.philipthamm.crimp360.INSTALL_RESULT"
     const val OPEN_UPDATE = "open_update"
@@ -77,7 +79,7 @@ internal object AppUpdates {
     fun availableVersion(context: Context): String? =
         prefs(context).getString("available_version", null)?.takeIf { newerVersion(it, BuildConfig.VERSION_NAME) }
 
-    fun setEnabled(context: Context, enabled: Boolean) {
+    fun setEnabled(context: Context, enabled: Boolean): Unit = withSelectionLock {
         prefs(context).edit().putBoolean("enabled", enabled).apply()
         if (enabled) {
             schedule(context)
@@ -102,11 +104,11 @@ internal object AppUpdates {
         }
     }
 
-    private fun request(context: Context, manual: Boolean = false) {
-        if (workoutActive || BuildConfig.DEBUG || (!manual && !enabled(context))) return
+    private fun request(context: Context, manual: Boolean = false, replace: Boolean = false) {
+        if (BuildConfig.DEBUG || (!manual && !enabled(context)) || deferDuringWorkout(manual)) return
         val id = if (manual) MANUAL else NOW
         val scheduler = context.getSystemService(JobScheduler::class.java)
-        if (scheduler.getPendingJob(id) == null) {
+        if (replace || scheduler.getPendingJob(id) == null) {
             scheduler.schedule(job(context, id).setMinimumLatency(0).build())
         }
     }
@@ -156,11 +158,37 @@ internal object AppUpdates {
     // Keep the monitor outside the installer's nested cleanup blocks for the Android bytecode verifier.
     private fun <T> withSelectionLock(action: () -> T): T = synchronized(selectionLock, action)
 
+    fun reserveWorkout(context: Context): Boolean = withSelectionLock {
+        val state = prefs(context)
+        val id = state.getInt("session", -1)
+        val age = System.currentTimeMillis() - state.getLong("session_time", 0)
+        if (id >= 0 && age in 0 until HOUR && !state.contains("confirmation") &&
+            context.packageManager.packageInstaller.getSessionInfo(id) != null) return@withSelectionLock false
+        workoutActive = true
+        true
+    }
+
+    fun releaseWorkout(context: Context) = withSelectionLock {
+        workoutActive = false
+        if (deferredManual) request(context, manual = true, replace = true)
+        else if (deferredAutomatic) request(context, replace = true)
+        deferredManual = false
+        deferredAutomatic = false
+    }
+
+    private fun deferDuringWorkout(manual: Boolean): Boolean = workoutActive && withSelectionLock {
+        if (workoutActive) {
+            if (manual) deferredManual = true
+            else deferredAutomatic = true
+        }
+        workoutActive
+    }
+
     fun run(context: Context, source: ReleaseSource, cancelled: AtomicBoolean, manual: Boolean) {
         val prefs = prefs(context)
         val (selected, generation) = withSelectionLock { channel(context) to channelGeneration }
-        fun active() = generation == channelGeneration && !workoutActive && !cancelled.get() &&
-            !Thread.currentThread().isInterrupted && (manual || enabled(context))
+        fun active() = generation == channelGeneration && !cancelled.get() &&
+            !Thread.currentThread().isInterrupted && (manual || enabled(context)) && !deferDuringWorkout(manual)
         val installer = context.packageManager.packageInstaller
         val canCheck = withSelectionLock {
             if (!active() || (!manual && (prefs.getLong("retry_after", 0) > System.currentTimeMillis() ||
@@ -205,7 +233,8 @@ internal object AppUpdates {
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(context.packageName)
                 params.setSize(apk.length())
-                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+                params.setRequireUserAction(if (manual) PackageInstaller.SessionParams.USER_ACTION_REQUIRED
+                    else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 val id = installer.createSession(params)
                 var committed = false
                 try {
@@ -277,7 +306,7 @@ internal object AppUpdates {
         val prefs = prefs(activity)
         val message = activity.text("", 15f)
         val toggle = Switch(activity).apply {
-            setText(R.string.automatic_downloads)
+            setText(R.string.automatic_updates)
             isChecked = enabled(activity)
             isEnabled = !BuildConfig.DEBUG
             setOnCheckedChangeListener { _, checked -> setEnabled(activity, checked) }
@@ -295,7 +324,7 @@ internal object AppUpdates {
         fun render() {
             val action = prefs.getString("action", null)
             message.text = if (BuildConfig.DEBUG) "App updates are available in the signed release."
-                else prefs.getString("status", if (enabled(activity)) "Automatic downloads use unmetered Wi-Fi."
+                else prefs.getString("status", if (enabled(activity)) "Automatic updates use unmetered Wi-Fi."
                     else "You can check and install updates manually using any internet connection.")
             check.isEnabled = !BuildConfig.DEBUG
             check.text = when (action) {
@@ -314,7 +343,6 @@ internal object AppUpdates {
             if (workoutActive) return@setOnClickListener
             when (prefs.getString("action", null)) {
                 PERMISSION, MANUAL_PERMISSION -> {
-                    prefs.edit().putString("action", MANUAL_PERMISSION).apply()
                     activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:${activity.packageName}")))
                 }

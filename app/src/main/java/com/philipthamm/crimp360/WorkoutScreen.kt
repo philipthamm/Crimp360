@@ -33,14 +33,18 @@ private const val BOARD_SETTLE_MILLIS = 3500L
 
 internal fun MainActivity.start(plan: Plan) {
     if (failure != null || workout != null || plan.issue() != null) return
+    if (!AppUpdates.reserveWorkout(this)) {
+        toast("An update is installing. Try again shortly.")
+        return
+    }
     val item = Workout(plan, System.currentTimeMillis(), now)
     if (!checkpoint(item)) {
+        AppUpdates.releaseWorkout(this)
         toast("Could not save this workout.")
         return
     }
     save(library.copy(lastPlan = plan.id))
     workout = item
-    AppUpdates.workoutActive = true
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     showWorkout()
 }
@@ -119,7 +123,7 @@ internal fun MainActivity.finishWorkout(item: Workout) {
     store.clearCheckpoint()
     workout = null
     workoutScreen = null
-    AppUpdates.workoutActive = false
+    AppUpdates.releaseWorkout(this)
     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     if (session.finished) showCelebration(session)
     else showHome()
@@ -314,7 +318,11 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         val action = if (workout.isPaused) "Resume workout" else "Pause workout"
         timer.setIfChanged(time)
         countdown.describeIfChanged("$action, $time remaining")
-        phaseRing.update(workout.phaseProgress, if (hanging) 0xffff646e.toInt() else MINT)
+        phaseRing.update(workout.phaseProgress, when {
+            needsBoard -> 0xffadb3b3.toInt()
+            hanging -> 0xffff646e.toInt()
+            else -> MINT
+        })
         position.visibility = if (adjustingBoard) View.VISIBLE else View.GONE
         position.setIfChanged("Turn to ${exercise.grip.position.label.lowercase(Locale.ROOT)}")
         if (displayedExercise != exercise) {
