@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -16,13 +17,11 @@ internal class BoardView(context: Context) : WebView(context) {
     private var active = true
     private var lastPosition = Position.SHORT
     private var lastExercise: Exercise? = null
-    private var lastAutoRotate = false
+    private var lastHome = false
     private var lastWorkout = false
-    private var lastDemonstration = false
     private var lastLoopAdjustment = false
     private var lastHanging = false
     private var lastReducedMotion = false
-    private var demonstration = 0
     private var workoutInset = 0f
     private var pose = JSONObject().put("deep", false)
 
@@ -70,34 +69,33 @@ internal class BoardView(context: Context) : WebView(context) {
     }
 
     fun show(
-        position: Position, exercise: Exercise? = null, autoRotate: Boolean = false, workout: Boolean = false,
-        demonstrate: Boolean = false,
+        position: Position, exercise: Exercise? = null, home: Boolean = false, workout: Boolean = false,
         loopAdjustment: Boolean = false, hanging: Boolean = false,
     ) {
         val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
         if (lastPosition == position && lastExercise == exercise &&
-            lastAutoRotate == autoRotate && lastWorkout == workout && lastDemonstration == demonstrate &&
+            lastHome == home && lastWorkout == workout &&
             lastLoopAdjustment == loopAdjustment && lastHanging == hanging && lastReducedMotion == reducedMotion) return
-        if (demonstrate && (!lastDemonstration || lastPosition != position)) demonstration++
         lastPosition = position
         lastExercise = exercise
-        lastAutoRotate = autoRotate
+        lastHome = home
         lastWorkout = workout
-        lastDemonstration = demonstrate
         lastLoopAdjustment = loopAdjustment
         lastHanging = hanging
         lastReducedMotion = reducedMotion
         val next = JSONObject().put("deep", position == Position.DEEP)
-            .put("autoRotate", autoRotate).put("workout", workout).put("demonstration", demonstration)
+            .put("home", home).put("workout", workout)
             .put("loopAdjustment", loopAdjustment).put("hanging", hanging).put("reducedMotion", reducedMotion)
-        val grip = exercise?.takeIf { it.issue() == null }?.grip
-        if (grip != null) {
-            next.put("grip", JSONObject()
-                .put("x", grip.xMillimeters / 1000.0).put("inset", grip.inset))
+        exercise?.takeIf { it.issue() == null }?.grip?.let { next.put("grip", gripPose(it)) }
+        if (home) {
+            next.put("grips", JSONArray(Grip.entries.map { gripPose(it).put("deep", it.position == Position.DEEP) }))
         }
         pose = next
         applyPose()
     }
+
+    private fun gripPose(grip: Grip) = JSONObject()
+        .put("x", grip.xMillimeters / 1000.0).put("inset", grip.inset)
 
     fun setActive(active: Boolean) {
         if (this.active == active) return

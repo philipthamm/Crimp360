@@ -29,6 +29,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private const val BOARD_SETTLE_MILLIS = 3500L
+
 internal fun MainActivity.start(plan: Plan) {
     if (failure != null || workout != null || plan.issue() != null) return
     val item = Workout(plan, System.currentTimeMillis(), now)
@@ -336,8 +338,9 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             pause.contentDescription = action
             pause.tooltipText = action
         }
-        host.board.show(exercise.grip.position, exercise, workout = true, demonstrate = needsBoard,
-            loopAdjustment = needsBoard || adjustingBoard, hanging = hanging)
+        val loopAdjustment = (needsBoard || adjustingBoard) && workout.remaining > BOARD_SETTLE_MILLIS
+        host.board.show(exercise.grip.position, exercise, workout = true,
+            loopAdjustment = loopAdjustment, hanging = hanging)
     }
 
     private fun showProperty(anchor: View, title: String, value: String) {
@@ -412,7 +415,7 @@ private class WorkoutCounter(context: Context, private val label: String, privat
 }
 
 @SuppressLint("ViewConstructor")
-private class ProgressRing(context: Context, stroke: Int, trackColor: Int = PANEL) : View(context) {
+internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PANEL) : View(context) {
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = trackColor
         style = Paint.Style.STROKE

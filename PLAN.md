@@ -14,8 +14,8 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Main View
 
-- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Frame the entire board at the default zoom. Let it rotate slowly at rest and pause that motion while the user interacts with it.
-- Let users select and start a workout directly, with easy access to the last-used plan.
+- Give the freely rotatable and zoomable 3D model as much of the screen as possible. Frame the entire board in the overview and rotate it slowly between two-second close-ups of individual grips in shuffled order. Show the board adjustment before featuring a grip on the other face. Pause the automatic motion during interaction and respect reduced motion.
+- Center the plan selector above a large Play button styled like the timer ring, with easy access to the last-used plan.
 - Provide access to training plans and history through clearly styled buttons with relevant icons while keeping the model view uncluttered.
 - Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
 - Use **Crimp360** as the app name. Use the PT wordmark and gray carabiner for the launcher and splash screen.
@@ -26,8 +26,8 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Highlight the selected recesses in gold during setup and rest. Pulse them red during an active hang and use steady red with reduced motion. Both sides share the selected pocket type or depth, finger combination, and grip technique.
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
 - Support both board positions in the model where they affect the available grips. Demonstrate the required board adjustment during a ten-second setup countdown, with an option to confirm immediately. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown.
-- Use smooth, automatic camera moves and keep the selected recesses visible in the workout view.
-- Show the board lift and lower while winding or unwinding the cord during an adjustment. Move the model farther from side to side during workouts and show the cord pull taut during hangs and relax at rest. Fade the gold highlight between grips.
+- Frame the wooden board nearly full width above the timer in portrait workouts, keeping it and the selected recesses visible even if the upper cord is cropped.
+- Show the board lift and lower while winding or unwinding the cord during an adjustment. Ease through reversals and interruptions from the current pose. Move the model farther from side to side during workouts and show the cord pull taut during hangs and relax at rest. Fade the gold highlight between grips.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
 - Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerfood 180°.
 
