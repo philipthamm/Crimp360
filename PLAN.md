@@ -2,11 +2,11 @@
 
 ## Goal
 
-Develop **Crimp360**, a standalone Android app for guided hangboard training. The centerpiece is an interactive 3D model of the existing Captain Fingerwood 180. The app automatically guides users through configurable training plans and highlights the selected grips in gold on the board. Training data and settings stay on the device. The project is Android-only and excludes user accounts, cloud services, and web apps.
+Develop **Crimp360**, a standalone Android app for guided hangboard training. The centerpiece is an interactive 3D model of the Captain Fingerfood 180° made by Captain Fingerfood GmbH. The app automatically guides users through configurable training plans and highlights the selected grips in gold on the board. Training data and settings stay on the device. The project is Android-only and excludes user accounts, cloud services, and web apps.
 
 ## Existing References
 
-- Reuse the existing model, geometry, materials, and animation for both board positions. Bundle the model locally with the app so it works without runtime access to the private repository. The repository owner has approved including the model, materials, and animations in the public Crimp360 repository and app. [Captain Fingerwood 180 model](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180)
+- Reuse the existing model, geometry, materials, and animation for both board positions. Bundle the model locally with the app so it works without runtime access to the private repository. The repository owner has approved including the model, materials, and animations in the public Crimp360 repository and app. [Captain Fingerfood 180° model](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180)
 - Use NetworkCheck as the Android UI and update reference. [NetworkCheck repository](https://github.com/philipthamm/NetworkCheck)
 - Review `AppUpdates.kt`, `ReleaseUpdate.kt`, `MainActivity.kt`, `HomeScreen.kt`, and the README. Match the top-right menu bar as closely as possible, including the Settings icon to the left of the GitHub icon, the version display, the update indicator, and the update function. Adapt links, package name, signing, and release configuration for Crimp360.
 
@@ -25,11 +25,11 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Preserve the wood appearance of the existing model.
 - Highlight the selected recesses in gold during setup and rest. Pulse them red during an active hang and use steady red with reduced motion. Both sides share the selected pocket type or depth, finger combination, and grip technique.
 - Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
-- Support both board positions in the model where they affect the available grips. Ask for confirmation at initial setup. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown.
+- Support both board positions in the model where they affect the available grips. Demonstrate the required board adjustment during a ten-second setup countdown, with an option to confirm immediately. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown.
 - Use smooth, automatic camera moves and keep the selected recesses visible in the workout view.
 - Demonstrate the direction of the stock board rotation when setting up a workout or changing board positions. Fade the gold highlight between grips and use a slight side-to-side movement to show the board's depth.
 - Use the same 3D model and grip definitions in the training plan editor and workout view.
-- Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerwood 180.
+- Structure the model and grip definitions to support additional hangboards later. Version 1 supports only the Captain Fingerfood 180°.
 
 ### Training Plan Editor
 
@@ -44,13 +44,13 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### Guided Workout
 
 - Let users choose and start a plan. Run a configured warm-up once before the first hang of each exercise, or use the five-second preparation countdown when the warm-up is zero. Automatically run hangs, rests between repetitions, rests between sets, and exercise transitions.
-- Always show the current phase, remaining time, set and repetition, current grip, grip technique, added weight, and workout progress. Show the time and phase progress in a large circular timer below the model. Use icons with readable values and accessible labels for exercise properties.
+- Show the current phase and remaining time in a fixed position below the model, with the time and phase progress in a large tappable ring. Show sets, repetitions and completed hangs in smaller rings. Use accessible circular icon buttons for the current edge, fingers, grip technique and signed load, with full values available on tap.
 - Use a red timer ring for active hangs and mint green for rest and pause.
 - During rest, show the next grip and any required board adjustment.
-- Use distinct, soft audio cues. Play a short tone each second for the last three seconds before the end of a phase, then a longer, clearly distinguishable tone at zero. Apply this at least to hangs and relevant countdowns. Let users mute the tones. Vibration is optional.
+- Play soft, fading 500 ms cues at three, two and one seconds and a one-second cue at zero. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Exclude the zero hold and the initial board setup from training time. Let users mute the tones. Vibration is optional.
 - Support pause and resume, previous and next step, skip, and early termination with a confirmation styled like the app. Keep the timer, 3D view, and progress consistent across navigation actions.
 - Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
-- Show a two-second celebration after every planned hang has been completed. Use static confetti with reduced motion. Open the summary automatically and open it directly when a workout ends early. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
+- Show a two-second celebration when the plan reaches its end, including when users skip steps. Use static confetti with reduced motion. Open the summary automatically and open it directly when a workout ends early. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
 
 ### History and Statistics
 

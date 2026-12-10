@@ -2,17 +2,18 @@ package com.philipthamm.crimp360
 
 import kotlin.math.min
 
-internal const val ZERO_CUE_MILLIS = 1000
+private const val BOARD_SETUP_SECONDS = 10
+private const val ZERO_HOLD_MILLIS = 500L
 
 internal enum class Phase(val label: String) {
     PREPARE("Get ready"), HOLD("Hang"), REST("Rest"), SET_REST("Set rest"),
-    TRANSITION("Next exercise"), WARM_UP("Warm-up"), CHANGE("Set the board");
+    TRANSITION("Next exercise"), WARM_UP("Warm-up"), CHANGE("");
 }
 
 internal data class Step(val phase: Phase, val seconds: Int, val exercise: Int, val set: Int, val repetition: Int)
 
 internal fun Plan.steps(): List<Step> = buildList {
-    add(Step(Phase.CHANGE, 0, 0, 1, 1))
+    add(Step(Phase.CHANGE, BOARD_SETUP_SECONDS, 0, 1, 1))
     exercises.forEachIndexed { index, exercise ->
         val preparation = when {
             exercise.warmUp > 0 -> Phase.WARM_UP
@@ -75,7 +76,12 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     fun tick(now: Long, cue: (Int) -> Unit = {}) {
         val delta = (now - lastTime).coerceAtLeast(0)
         lastTime = now
-        if (finished || paused || needsBoard || delta == 0L) return
+        if (finished || paused || delta == 0L) return
+        if (needsBoard) {
+            consumeTime(delta)
+            if (remaining == 0L) confirmBoard(now)
+            return
+        }
         if (zeroRemaining > 0) {
             if (lastCue != 0) {
                 lastCue = 0
@@ -103,20 +109,21 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         }
         if (seconds == 0) {
             if (isHolding) record(index, Outcome.COMPLETE, phaseMillis)
-            zeroRemaining = ZERO_CUE_MILLIS.toLong()
+            zeroRemaining = ZERO_HOLD_MILLIS
         }
     }
 
     fun confirmBoard(now: Long) {
         if (finished || !needsBoard) return
         board = exercise.grip.position
+        paused = false
         lastTime = now
         move(index + 1)
     }
 
     fun pause(now: Long, interrupted: Boolean = false) {
         if (finished) return
-        if (!paused && !needsBoard && zeroRemaining == 0L) consumeTime((now - lastTime).coerceAtLeast(0))
+        if (!paused && zeroRemaining == 0L) consumeTime((now - lastTime).coerceAtLeast(0))
         if (interrupted && isHolding) {
             if (phaseMillis > 0) record(index, Outcome.ABORTED, phaseMillis)
             phaseMillis = 0
@@ -126,9 +133,9 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     }
 
     fun resume(now: Long) {
-        if (finished || !paused || needsBoard) return
+        if (finished || !paused) return
         if (zeroRemaining > 0) {
-            zeroRemaining = ZERO_CUE_MILLIS.toLong()
+            zeroRemaining = ZERO_HOLD_MILLIS
             lastCue = null
         } else {
             leadInIfHolding()
@@ -218,7 +225,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         val used = min(remaining, delta)
         val countdown = leadIn
         if (countdown == null) phaseMillis += used else leadIn = countdown - used
-        elapsed += used
+        if (!needsBoard) elapsed += used
     }
 }
 

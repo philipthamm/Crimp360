@@ -1,8 +1,8 @@
 # Crimp360
 
-> Crimp360 is developed independently of the hangboard manufacturer. The illustrations and 3D model are approximate representations of the original Captain Fingerwood 180.
+> Crimp360 is developed independently of Captain Fingerfood GmbH. The illustrations and 3D model are approximate representations of the Captain Fingerfood 180°. Support the manufacturer by buying the [original 180° Hangboard](https://captainfingerfood.rocks/products/180-hangboard) from Captain Fingerfood GmbH.
 
-Guided hangboard training for the Captain Fingerwood 180 on Android. [Download for Android](https://github.com/philipthamm/Crimp360/releases)
+Guided hangboard training for the Captain Fingerfood 180° on Android. [Download for Android](https://github.com/philipthamm/Crimp360/releases)
 
 ## See where to grip
 
@@ -15,7 +15,7 @@ Rotate the 3D hangboard to explore its pockets. Gold highlights show where to pl
 
 ## Build and follow a plan
 
-Start with the included example or build your own plan. Choose grips, fingers, technique and weight, then set warm-up, hang and rest times. The circular timer turns red while you hang and green while you rest. Pause, skip a hang or revisit a step from the workout controls. Finish every hang for a short confetti celebration before the summary.
+Start with the included example or build your own plan. Choose grips, fingers, technique and weight, then set warm-up, hang and rest times. The circular timer turns red while you hang and green while you rest. Tap the timer to pause or resume, and tap the exercise icons for details. Skip a hang or revisit a step from the workout controls. Reach the end of the plan for a short confetti celebration before the summary.
 
 <p>
   <img src="docs/screenshots/exercise.png" width="230" alt="Exercise editor with a live hangboard preview and warm-up duration">

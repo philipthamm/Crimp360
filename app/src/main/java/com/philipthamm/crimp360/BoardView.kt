@@ -25,7 +25,7 @@ internal class BoardView(context: Context) : WebView(context) {
     private var pose = JSONObject().put("deep", false)
 
     init {
-        contentDescription = "Interactive Captain Fingerwood 180 hangboard. Drag to rotate and pinch to zoom."
+        contentDescription = "Interactive Captain Fingerfood 180° hangboard. Drag to rotate and pinch to zoom."
         setBackgroundColor(BG)
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
