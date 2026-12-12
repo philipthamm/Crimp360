@@ -61,7 +61,7 @@ internal fun MainActivity.showHistory() {
                                 showHistory()
                             }.apply {
                                 background = ripple(Color.TRANSPARENT, 16)
-                                setTextColor(if (selected) GOLD else PAPER)
+                                setTextColor(if (selected) accentColor else PAPER)
                                 if (selected) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
                                 setPadding(0, 0, 0, 0)
                                 minimumWidth = 0
@@ -152,7 +152,7 @@ internal fun MainActivity.showStats() {
                     val first = points.first()
                     val last = points.last()
                     if (points.size == 1) {
-                        addView(text(weightLabel(last.kg), 16f, GOLD, true).apply { padding(0, 6) })
+                        addView(text(weightLabel(last.kg), 16f, accentColor, true).apply { padding(0, 6) })
                     } else {
                         addView(weightPlot(points), LinearLayout.LayoutParams(-1, dp(78)))
                         addView(line().apply {
@@ -172,7 +172,7 @@ private fun shortDate(time: Long) = DateTimeFormatter.ofPattern("MMM d", Locale.
     .format(java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()))
 
 private fun MainActivity.weightPlot(points: List<WeightPoint>) = object : View(this) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GOLD; strokeWidth = dp(2).toFloat() }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor; strokeWidth = dp(2).toFloat() }
     private val lower = points.minOf { it.kg }
     private val upper = points.maxOf { it.kg }
     private val start = points.first().time

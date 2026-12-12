@@ -38,7 +38,7 @@ internal fun MainActivity.showCelebration(session: Session) {
 private class ConfettiView(context: Context) : View(context) {
     private data class Piece(val x: Float, val y: Float, val drift: Float, val angle: Float, val size: Float, val color: Int)
 
-    private val colors = intArrayOf(MINT, 0xffffcb6b.toInt(), RED, 0xff9ec8ff.toInt())
+    private val colors = intArrayOf(0xff90e9c3.toInt(), 0xffffcb6b.toInt(), RED, 0xff9ec8ff.toInt())
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val started = SystemClock.uptimeMillis()
     private val animated = ValueAnimator.areAnimatorsEnabled()

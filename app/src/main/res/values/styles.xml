@@ -1,5 +1,6 @@
 <resources>
     <color name="pt_launcher_background">#E9E4D3</color>
+    <color name="ui_accent">#F86812</color>
     <string name="app_name">Crimp360</string>
     <string name="countdown_sound" translatable="false">Countdown sound</string>
     <string name="automatic_updates" translatable="false">Automatic updates</string>
@@ -8,7 +9,7 @@
         <item name="android:windowBackground">#101719</item>
         <item name="android:statusBarColor">#101719</item>
         <item name="android:navigationBarColor">#101719</item>
-        <item name="android:colorAccent">#E5BF80</item>
+        <item name="android:colorAccent">@color/ui_accent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
