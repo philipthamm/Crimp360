@@ -186,6 +186,57 @@ class WorkoutTest {
     }
 
     @Test
+    fun midpointFiresOnceInEachTimedPhaseAcrossPauses() {
+        val workout = Workout(plan, 1, 0)
+        val phases = mutableListOf<String>()
+        fun tick(now: Long) = workout.tick(now, midpoint = { phases.add(workout.displayedPhase) })
+
+        tick(4999)
+        assertTrue(phases.isEmpty())
+        tick(5000)
+        workout.pause(5000)
+        tick(10000)
+        workout.resume(10000)
+        tick(15000)
+        tick(17500)
+        tick(20000)
+        tick(20500)
+        tick(22500)
+        workout.pause(22500)
+        workout.resume(24000)
+        tick(26500)
+        tick(29000)
+        tick(29500)
+        tick(31500)
+        tick(32000)
+        tick(33000)
+        assertEquals(listOf("Flip to short edges", "Get ready", "Hang", "Resume in", "Rest"), phases)
+    }
+
+    @Test
+    fun workoutTotalsIncludeSetupAndZeroAndRecalculateAfterSkipping() {
+        val workout = Workout(plan, 1, 0)
+        assertEquals(27000L, workout.workoutRemaining)
+        workout.tick(2500)
+        workout.confirmBoard(3000)
+        assertEquals(3000L, workout.workoutElapsed)
+        assertEquals(17000L, workout.workoutRemaining)
+        workout.tick(8000)
+        workout.tick(8250)
+        assertEquals(8250L, workout.workoutElapsed)
+        assertEquals(11750L, workout.workoutRemaining)
+        workout.tick(9000)
+        workout.pause(9500)
+        workout.tick(12000)
+        assertEquals(9000L, workout.workoutElapsed)
+        assertEquals(11000L, workout.workoutRemaining)
+        workout.skipHang(12000)
+        assertEquals(9000L, workout.workoutElapsed)
+        assertEquals(7000L, workout.workoutRemaining)
+        assertEquals(5500L, workout.snapshot().elapsed)
+    }
+
+    @Test
     fun skippingLastHangFinishesThePlanAndKeepsSkippedResults() {
         val workout = Workout(plan, 1, 0)
         workout.confirmBoard(0)

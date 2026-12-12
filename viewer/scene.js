@@ -137,6 +137,13 @@ if (renderer) {
   const anchor = new Vector3();
   const pivotOffset = new Vector3();
   const previewFocus = new Vector3();
+  const callout = document.getElementById('grip-callout');
+  const calloutLabel = document.getElementById('grip-label');
+  const calloutLeader = document.getElementById('grip-leader');
+  const projectedGrip = new Vector3();
+  let annotatedGrip;
+  let calloutWidth = 0;
+  let calloutVisible = false;
   let lastPose;
   let litGrip;
   let interaction = false;
@@ -227,6 +234,37 @@ if (renderer) {
 
   function focusGrip(grip, face) {
     return board.localToWorld(previewFocus.set(grip.offset, 0.005 * face, 0.019 * face));
+  }
+
+  function updateGripCallout(pose, automatic) {
+    const show = Boolean(pose.preview && automatic && showcase?.phase === 'hold');
+    if (callout.hidden !== !pose.home) callout.hidden = !pose.home;
+    if (show !== calloutVisible) {
+      calloutVisible = show;
+      callout.classList.toggle('visible', show);
+      callout.setAttribute('aria-hidden', String(!show));
+    }
+    if (show && annotatedGrip !== pose.preview) {
+      annotatedGrip = pose.preview;
+      calloutLabel.textContent = annotatedGrip.label;
+      calloutWidth = calloutLabel.offsetWidth;
+    }
+    if (!show && showcase?.phase !== 'pullback') return;
+    if (!annotatedGrip) return;
+
+    camera.updateMatrixWorld();
+    const { innerWidth: width, innerHeight: height } = window;
+    projectedGrip.copy(focusGrip(annotatedGrip, annotatedGrip.deep ? -1 : 1)).project(camera);
+    const x = (projectedGrip.x + 1) * width / 2;
+    const y = (1 - projectedGrip.y) * height / 2;
+    const center = MathUtils.clamp(x + (annotatedGrip.offset < 0 ? -64 : 64), 12 + calloutWidth / 2,
+      width - 12 - calloutWidth / 2);
+    const labelY = MathUtils.clamp(y + MathUtils.clamp(height * 0.23, 74, 124), 12, height - 46);
+    const dx = center - x;
+    const dy = labelY - y;
+    calloutLeader.style.width = `${Math.hypot(dx, dy)}px`;
+    calloutLeader.style.transform = `translate(${x}px,${y}px) rotate(${Math.atan2(dy, dx)}rad)`;
+    calloutLabel.style.transform = `translate(${center - calloutWidth / 2}px,${labelY}px)`;
   }
 
   function workoutTargetY(depth) {
@@ -327,9 +365,9 @@ if (renderer) {
   function updateCordMotion(pose, delta, reduce, rolling, rollLift) {
     const load = pose.hanging && !rolling ? 1 : 0;
     tension = reduce ? load : MathUtils.damp(tension, load, 10, delta);
-    const offset = reduce ? rollLift : MathUtils.damp(adjustmentOffset, rollLift, 18, delta);
+    const offset = rollLift;
     const loadOffset = -0.022 * tension;
-    const slackTarget = pose.workout && !rolling ? 0.026 * (1 - tension) : 0;
+    const slackTarget = pose.workout ? 0.026 * (1 - tension) : 0;
     const slack = reduce ? slackTarget : MathUtils.damp(cordMotion.cordSlack.value, slackTarget, 14, delta);
     if (Math.abs(offset - adjustmentOffset) > 0.00001 ||
         Math.abs(loadOffset - cordMotion.cordLoad.value) > 0.00001 ||
@@ -355,12 +393,14 @@ if (renderer) {
     const delta = MathUtils.clamp((now - time) / 1000, 0, 0.1);
     time = now;
     let ambient = false;
+    let updateCallout = false;
     if (board) {
       if (lastPose?.home !== requested.home || lastPose?.workout !== requested.workout) {
         resumeMotionAt = 0;
         resumeShowcase = false;
       }
       const automatic = !interaction && now >= resumeMotionAt;
+      updateCallout = automatic;
       const reduce = requested.reducedMotion || reducedMotion.matches;
       if (!requested.home || reduce) showcase = undefined;
       const pose = requested.home && !reduce ? homePose(delta, automatic) : requested;
@@ -416,7 +456,9 @@ if (renderer) {
             controls.target.distanceToSquared(cameraGoal.target) < 0.000001) cameraGoal = undefined;
       }
     }
-    if (controls.update() || dirty || (ambient && now - lastFrame >= 32)) {
+    const cameraChanged = controls.update();
+    if (board) updateGripCallout(lastPose, updateCallout);
+    if (cameraChanged || dirty || (ambient && now - lastFrame >= 32)) {
       renderer.render(stage, camera);
       lastFrame = now;
     }
