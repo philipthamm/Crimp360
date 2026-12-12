@@ -16,46 +16,46 @@ import java.util.Locale
 
 internal fun MainActivity.showPlans() {
     render(Screen.PLANS, "Plans", ::showHome, actions = {
-        if (failure == null) addView(iconButton(R.drawable.ic_add, "New plan") {
-            draft = Plan(name = "", exercises = listOf(Exercise()))
-            editorIndex = 0
-            showEditor()
-        })
+        if (failure == null) {
+            addView(iconButton(R.drawable.ic_import, "Import plan", ::openImport).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(6)
+            })
+            addView(iconButton(R.drawable.ic_add, "New plan") {
+                editPlan(Plan(name = "", exercises = listOf(Exercise())))
+            })
+        }
     }) {
         scrollBody {
             if (library.plans.isEmpty()) addView(text(failure ?: "No training plans", 16f, MUTED).apply { padding(8, 12) })
             for (plan in library.plans) {
                 addView(line().apply {
                     val exercises = if (plan.exercises.size == 1) "1 exercise" else "${plan.exercises.size} exercises"
-                    addView(actionRow(plan.name, "$exercises · ${clock(plan.duration)}") {
-                        draft = plan
-                        editorIndex = 0
-                        showEditor()
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                    addView(button("More") { planActions(plan) }.apply {
-                        contentDescription = "More options for ${plan.name}"
-                    })
+                    addView(actionRow(plan.name, "$exercises · ${clock(plan.duration)}") { editPlan(plan) },
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(iconButton(R.drawable.ic_edit, "Actions for ${plan.name}") { planActions(plan) })
                 })
             }
-            if (failure == null) addView(button("Import plan", action = ::openImport))
         }
     }
 }
 
+private fun MainActivity.editPlan(plan: Plan) {
+    draft = plan
+    editorIndex = 0
+    showEditor()
+}
+
 private fun MainActivity.planActions(plan: Plan) {
-    val items = arrayOf("Duplicate", "Export JSON", "Delete")
+    val items = arrayOf("Edit", "Duplicate", "Export JSON", "Delete")
     AlertDialog.Builder(this).setTitle(plan.name).setItems(items) { _, where ->
         when (where) {
-            0 -> {
+            0 -> editPlan(plan)
+            1 -> {
                 val copy = plan.duplicate()
-                if (save(library.copy(plans = library.plans + copy))) {
-                    draft = copy
-                    editorIndex = 0
-                    showEditor()
-                }
+                if (save(library.copy(plans = library.plans + copy))) editPlan(copy)
             }
-            1 -> export(plan)
-            2 -> AlertDialog.Builder(this).setTitle("Delete ${plan.name}?")
+            2 -> export(plan)
+            3 -> AlertDialog.Builder(this).setTitle("Delete ${plan.name}?")
                 .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
                     if (save(library.copy(plans = library.plans.filterNot { it.id == plan.id },
                             lastPlan = library.lastPlan.takeUnless { it == plan.id }))) showPlans()
@@ -195,7 +195,8 @@ private fun MainActivity.exerciseActions(index: Int) {
 
 private fun MainActivity.showExercise(index: Int) {
     val initial = draft?.exercises?.getOrNull(index) ?: return
-    val grip = choice(Grip.entries.map(Grip::choice), initial.grip.ordinal, "Grip")
+    val grips = Grip.selectable
+    val grip = choice(grips.map(Grip::choice), grips.indexOf(initial.grip.trainingGrip), "Grip")
     val technique = choice(Technique.entries.map(Technique::label), initial.technique.ordinal, "Grip technique")
     val fingers = Digit.entries.map { digit ->
         CheckBox(this).apply {
@@ -232,7 +233,7 @@ private fun MainActivity.showExercise(index: Int) {
         labeled("Set rest (seconds)", setRest)
         addView(error)
     }
-    fun selection() = initial.copy(grip = Grip.entries[grip.selectedItemPosition],
+    fun selection() = initial.copy(grip = grips[grip.selectedItemPosition],
         technique = Technique.entries[technique.selectedItemPosition],
         fingers = Digit.entries.sumOf { if (fingers[it.ordinal].isChecked) it.bit else 0 })
     fun preview() {

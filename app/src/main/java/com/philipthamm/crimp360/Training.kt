@@ -24,6 +24,15 @@ internal enum class Grip(
 
     val title get() = "$label · $depth mm"
     val choice get() = "$title · ${position.label}"
+    val trainingGrip get() = when (this) {
+        INSET_30_SHORT -> POCKET_25_SHORT
+        INSET_30_DEEP -> POCKET_25_DEEP
+        else -> this
+    }
+
+    companion object {
+        val selectable = entries.filterNot(Grip::inset)
+    }
 }
 
 internal enum class Technique(val label: String) {
@@ -212,14 +221,18 @@ internal object TrainingJson {
 
     private fun envelope(kind: String) = JSONObject().put("formatVersion", VERSION).put("kind", kind)
 
-    private fun plans(json: JSONObject) = json.list("plans", 10000, ::plan).unique(Plan::id)
+    private fun plans(json: JSONObject) = json.list("plans", 10000) { plan(it) }.unique(Plan::id)
     private fun history(json: JSONObject) = json.list("history", 50000, ::session).unique(Session::id)
 
     private fun planObject(plan: Plan) = JSONObject().put("id", plan.id).put("name", plan.name)
         .put("exercises", array(plan.exercises, ::exerciseObject))
 
-    private fun plan(json: JSONObject) = Plan(json.id("id"), json.string("name"),
-        json.list("exercises", MAX_EXERCISES, ::exercise)).also { require(it.issue() == null) }
+    private fun plan(json: JSONObject, keepRecordedGrips: Boolean = false): Plan {
+        val plan = Plan(json.id("id"), json.string("name"), json.list("exercises", MAX_EXERCISES, ::exercise))
+        require(plan.issue() == null)
+        if (keepRecordedGrips || plan.exercises.none { it.grip.inset }) return plan
+        return plan.copy(exercises = plan.exercises.map { it.copy(grip = it.grip.trainingGrip) })
+    }
 
     private fun exerciseObject(item: Exercise) = JSONObject().put("grip", item.grip.name)
         .put("fingers", item.fingers).put("technique", item.technique.name).put("weight", item.weight)
@@ -242,7 +255,7 @@ internal object TrainingJson {
         })
 
     private fun session(json: JSONObject): Session {
-        val plan = plan(json.getJSONObject("plan"))
+        val plan = plan(json.getJSONObject("plan"), keepRecordedGrips = true)
         val started = json.long("startedAt").also { require(it in 1..253402300799999L) }
         val elapsed = json.long("elapsed").also { require(it in 0..Long.MAX_VALUE / 50000) }
         val intervals = json.list("intervals", MAX_STEPS) {

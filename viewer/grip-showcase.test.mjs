@@ -30,7 +30,7 @@ test('Close-ups follow five-second overviews and hold for four seconds after the
 });
 
 test('Three distinct grips separate repeats across reshuffles and board flips', () => {
-  const labels = ['Outer edge · 20 mm', 'Outer edge · 30 mm', 'Center edge · 22 mm', 'Pocket inset · 30 mm'];
+  const labels = ['Outer edge · 20 mm', 'Outer edge · 30 mm', 'Center edge · 22 mm', 'Two-finger pocket · 25 mm'];
   const pockets = labels.flatMap((label, index) => [-1, 1].map(offset => ({ label, offset, deep: index % 2 === 0 })));
   pockets.push({ ...pockets[0], deep: false });
   const showcase = new GripShowcase(pockets, false, () => 0);

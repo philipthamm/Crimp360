@@ -33,6 +33,25 @@ class TrainingJsonTest {
     }
 
     @Test
+    fun legacyInsetsUseTheMatchingPocketInPlansAndStayIntactInHistory() {
+        val oldPlan = plan.copy(exercises = listOf(Grip.INSET_30_SHORT, Grip.INSET_30_DEEP).map { grip ->
+            exercise.copy(grip = grip, fingers = Digit.MIDDLE.bit)
+        })
+        val oldHistory = history.copy(plan = oldPlan)
+        val oldLibrary = Library(listOf(oldPlan), listOf(oldHistory), oldPlan.id, oldHistory)
+        val updated = oldPlan.copy(exercises = oldPlan.exercises.zip(listOf(Grip.POCKET_25_SHORT, Grip.POCKET_25_DEEP))
+            .map { (exercise, pocket) -> exercise.copy(grip = pocket) })
+
+        assertEquals(listOf(updated), TrainingJson.decodeBackup(TrainingJson.encodePlan(oldPlan)).plans)
+        assertEquals(Backup(listOf(updated), listOf(oldHistory), false),
+            TrainingJson.decodeBackup(TrainingJson.encodeBackup(oldLibrary)))
+        assertEquals(oldLibrary.copy(plans = listOf(updated)),
+            TrainingJson.decodeLibrary(TrainingJson.encodeLibrary(oldLibrary)))
+        assertEquals(6, Grip.selectable.size)
+        assertTrue(Grip.selectable.none(Grip::inset))
+    }
+
+    @Test
     fun invalidAndOutOfRangeImportsAreRejectedWithoutMutatingData() {
         val valid = TrainingJson.encodePlan(plan)
         val wrongVersion = valid.replace("\"formatVersion\": 1", "\"formatVersion\": 2")

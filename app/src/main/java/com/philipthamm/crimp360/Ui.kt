@@ -23,6 +23,7 @@ internal const val BG = 0xff101719.toInt()
 internal const val PANEL = 0xff192427.toInt()
 internal const val PAPER = 0xffeef6f2.toInt()
 internal const val MUTED = 0xffaebfba.toInt()
+internal const val GOLD = 0xffe5bf80.toInt()
 internal const val MINT = 0xff90e9c3.toInt()
 internal const val RED = 0xffffa69d.toInt()
 internal const val BADGE_GREEN = 0xff35a85c.toInt()
@@ -48,13 +49,14 @@ internal fun Context.panel(color: Int, radius: Int) = GradientDrawable().apply {
 }
 
 internal fun Context.ripple(color: Int, radius: Int) =
-    RippleDrawable(ColorStateList.valueOf(0x278ce9c3), panel(color, radius), panel(Color.WHITE, radius))
+    RippleDrawable(ColorStateList.valueOf(if (color == GOLD) 0x33101719 else 0x2ee5bf80),
+        panel(color, radius), panel(Color.WHITE, radius))
 
 internal fun Context.iconButton(icon: Int, label: String, action: () -> Unit) =
     ImageButton(this).apply {
         layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         setImageResource(icon)
-        imageTintList = ColorStateList.valueOf(MINT)
+        imageTintList = ColorStateList.valueOf(GOLD)
         background = ripple(PANEL, 16)
         contentDescription = label
         tooltipText = label
@@ -78,7 +80,7 @@ internal fun Context.exerciseFact(icon: Int, value: String, description: String)
     text(value, 14f, PAPER).apply {
         gravity = Gravity.CENTER_VERTICAL
         val symbol = requireNotNull(getDrawable(icon)).mutate().apply {
-            setTint(MINT)
+            setTint(GOLD)
             setBounds(0, 0, dp(18), dp(18))
         }
         setCompoundDrawablesRelative(symbol, null, null, null)
@@ -119,7 +121,7 @@ internal fun LinearLayout.addWorkoutProperties(
     fun property(icon: Int, title: String, detail: String, value: String) {
         addView(Button(context).apply {
             val symbol = requireNotNull(context.getDrawable(icon)).mutate().apply {
-                setTint(MINT)
+                setTint(GOLD)
                 val size = context.dp(20)
                 setBounds(0, 0, size, size)
             }

@@ -44,7 +44,6 @@ const cordMotion = {
 const highlight = {
   gripBounds: { value: new Vector4() },
   gripFace: { value: 1 },
-  gripDepth: { value: 0.029 },
   gripGlow: { value: 0 },
   gripTint: { value: gripGold.clone() },
   gripPulse: { value: 1 },
@@ -63,7 +62,7 @@ function colorGripSurfaces(board) {
           varying vec3 vGripPosition;
           varying float vGripNormalZ;
           uniform vec4 gripBounds;
-          uniform float gripFace, gripDepth, gripGlow, gripPulse;
+          uniform float gripFace, gripGlow, gripPulse;
           uniform vec3 gripTint;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float x = abs(vGripPosition.x);
@@ -72,7 +71,7 @@ function colorGripSurfaces(board) {
           float inside = step(gripBounds.x, x) * step(x, gripBounds.y)
                        * step(gripBounds.z, y) * step(y, gripBounds.w);
           float facing = step(-0.15, vGripNormalZ * gripFace) * step(-0.004, z);
-          float recess = facing * (1.0 - smoothstep(gripDepth - 0.002, gripDepth, z));
+          float recess = facing * (1.0 - smoothstep(0.027, 0.029, z));
           float gripMask = gripGlow * gripPulse * inside * recess;
           vec3 tintedGrain = diffuseColor.rgb * (0.66 + 1.2 * gripTint) + 0.23 * gripTint;
           diffuseColor.rgb = mix(diffuseColor.rgb, tintedGrain, gripMask);`)
@@ -305,7 +304,7 @@ if (renderer) {
 
   function updateHighlight(pose, rolling, delta, reduce) {
     const grip = rolling ? null : pose.preview ?? pose.grip;
-    const key = grip ? `${pose.deep},${grip.x},${grip.inset}` : null;
+    const key = grip ? `${pose.deep},${grip.x}` : null;
     const strength = highlight.gripGlow;
     const fade = reduce ? 1 : delta * 5;
     const before = strength.value;
@@ -315,11 +314,10 @@ if (renderer) {
         litGrip = key;
         if (grip) {
           // Absolute X covers the mirrored pockets. Y and Z follow the active board face.
-          const [left, right] = grip.inset ? [0.049, 0.072] : grip.x < 0.04 ? [0, 0.048]
+          const [left, right] = grip.x < 0.04 ? [0, 0.048]
             : grip.x < 0.10 ? [0.048, 0.098] : [0.100, 0.184];
           highlight.gripBounds.value.set(left, right, pose.deep ? -0.007 : -0.010, pose.deep ? 0.021 : 0.018);
           highlight.gripFace.value = pose.deep ? -1 : 1;
-          highlight.gripDepth.value = grip.inset ? 0.003 : 0.029;
         }
       }
     }
@@ -441,7 +439,7 @@ if (renderer) {
         frame(pose, reduce ? 0 : cameraTravelSeconds, reduce);
         resumeShowcase = false;
       } else if (pose.home !== lastPose?.home || (!pose.home && (pose.deep !== lastPose?.deep ||
-          pose.grip?.x !== lastPose?.grip?.x || pose.grip?.inset !== lastPose?.grip?.inset))) frame(pose);
+          pose.grip?.x !== lastPose?.grip?.x))) frame(pose);
       if (pose.preview && automatic) {
         const focus = focusGrip(pose.preview, pose.deep ? -1 : 1);
         if (cameraGoal) cameraGoal.target.copy(focus);

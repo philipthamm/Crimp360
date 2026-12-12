@@ -103,8 +103,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         if (finished || paused || delta == 0L) return
         if (zeroRemaining > 0) {
             if (lastCue != 0) {
-                lastCue = 0
-                cue(0)
+                playCountdown(cue)
                 return
             }
             val used = min(zeroRemaining, delta)
@@ -119,32 +118,40 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
                     if (steps.getOrNull(index + 1)?.phase == Phase.HOLD) board = exercise.grip.position
                     move(index + 1)
                 }
+                playCountdown(cue)
             }
             return
         }
         consumeTime(delta)
-        if (remaining <= timerMillis / 2) {
-            val clearOfCountdown = needsBoard || remaining > MIDPOINT_CLEARANCE_MILLIS
+        if (remaining <= timerMillis / 2 && (needsBoard || remaining > MIDPOINT_CLEARANCE_MILLIS)) {
             if (leadIn != null) {
-                if (!leadInMidpointPlayed && clearOfCountdown) midpoint()
+                if (!leadInMidpointPlayed) midpoint()
                 leadInMidpointPlayed = true
             } else {
-                if (!phaseMidpointPlayed && clearOfCountdown) midpoint()
+                if (!phaseMidpointPlayed) midpoint()
                 phaseMidpointPlayed = true
             }
         }
         if (needsBoard) {
-            if (remaining == 0L) confirmBoard(now)
+            if (remaining == 0L) {
+                confirmBoard(now)
+                playCountdown(cue)
+            }
             return
         }
+        playCountdown(cue)
+        if (remaining == 0L) {
+            if (isHolding) record(index, Outcome.COMPLETE, phaseMillis)
+            zeroRemaining = ZERO_HOLD_MILLIS
+        }
+    }
+
+    fun playCountdown(cue: (Int) -> Unit) {
+        if (finished || paused || needsBoard) return
         val seconds = remaining.secondsUp()
         if (seconds in 0..FINAL_COUNTDOWN_SECONDS && seconds != lastCue) {
             lastCue = seconds
             cue(seconds)
-        }
-        if (seconds == 0) {
-            if (isHolding) record(index, Outcome.COMPLETE, phaseMillis)
-            zeroRemaining = ZERO_HOLD_MILLIS
         }
     }
 
