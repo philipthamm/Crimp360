@@ -4,6 +4,8 @@ import java.util.Locale
 import kotlin.math.min
 
 private const val BOARD_SETUP_SECONDS = 10
+private const val FINAL_COUNTDOWN_SECONDS = 3
+private const val MIDPOINT_CLEARANCE_MILLIS = (FINAL_COUNTDOWN_SECONDS + 1) * 1000L
 private const val ZERO_HOLD_MILLIS = 500L
 
 internal enum class Phase(val label: String) {
@@ -122,11 +124,12 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         }
         consumeTime(delta)
         if (remaining <= timerMillis / 2) {
+            val clearOfCountdown = needsBoard || remaining > MIDPOINT_CLEARANCE_MILLIS
             if (leadIn != null) {
-                if (!leadInMidpointPlayed) midpoint()
+                if (!leadInMidpointPlayed && clearOfCountdown) midpoint()
                 leadInMidpointPlayed = true
             } else {
-                if (!phaseMidpointPlayed) midpoint()
+                if (!phaseMidpointPlayed && clearOfCountdown) midpoint()
                 phaseMidpointPlayed = true
             }
         }
@@ -135,7 +138,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
             return
         }
         val seconds = remaining.secondsUp()
-        if (seconds in 0..3 && seconds != lastCue) {
+        if (seconds in 0..FINAL_COUNTDOWN_SECONDS && seconds != lastCue) {
             lastCue = seconds
             cue(seconds)
         }

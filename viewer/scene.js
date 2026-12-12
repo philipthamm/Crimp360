@@ -38,7 +38,7 @@ const suspensionPoint = new Vector3(0, 0.484, 0.006);
 const cordMotion = {
   cordUp: { value: new Vector3(0, 1, 0) },
   cordSpan: { value: 0.28 },
-  cordLoad: { value: 0 },
+  cordStretch: { value: 0 },
   cordSlack: { value: 0 },
 };
 const highlight = {
@@ -92,11 +92,11 @@ function animateCords(board) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           uniform vec3 cordUp;
-          uniform float cordSpan, cordLoad, cordSlack;`)
+          uniform float cordSpan, cordStretch, cordSlack;`)
         .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>
           // Hanging tension leaves the anchor in place. Board adjustments move the entire assembly.
           float along = clamp((dot(transformed, cordUp) - 0.07) / cordSpan, 0.0, 1.0);
-          transformed -= cordUp * (cordLoad * along);
+          transformed -= cordUp * (cordStretch * along);
           transformed.x += sign(transformed.x) * cordSlack * sin(PI * along);`);
     };
   });
@@ -126,7 +126,8 @@ if (renderer) {
   let mixer;
   let adjustment;
   let animationTime;
-  let stockBoardY;
+  let clipBoardY;
+  let clipEndpointSum;
   let showcase;
   let resumeShowcase = false;
   let pulseTime = 0;
@@ -202,7 +203,7 @@ if (renderer) {
     const aboveControls = pose.workout && workoutInset > 0;
     const depth = aboveControls ? Math.max(0.29, 0.57 / (field * camera.aspect))
       : Math.max(pose.home ? 0.49 / field : 0.42, width / (field * Math.min(camera.aspect, 1.18)));
-    const focusY = pose.grip ? (pose.deep ? 0.035 : 0.105) : (pose.home ? 0.238 : pose.deep ? 0.065 : 0.125);
+    const focusY = pose.home ? 0.238 : pose.grip ? 0.08 : 0.10;
     const targetY = aboveControls ? workoutTargetY(depth) : focusY;
     const target = new Vector3(0, targetY, 0.005);
     const position = new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth);
@@ -270,20 +271,25 @@ if (renderer) {
   function workoutTargetY(depth) {
     const halfHeight = depth * Math.tan(Math.PI * 35 / 360);
     // Let the framing follow part of the deck's travel and keep the lower edge in view.
-    return halfHeight + MathUtils.lerp(0.065, (stockBoardY ?? 0.138) + adjustmentOffset, 0.65) - 0.105;
+    const deckY = clipBoardY === undefined ? 0.12 : clipEndpointSum - clipBoardY + adjustmentOffset;
+    return halfHeight + MathUtils.lerp(0.065, deckY, 0.65) - 0.105;
   }
 
   new GLTFLoader().load('captain-fingerwood-180.glb', gltf => {
-    board = gltf.scene.getObjectByName('Hangboard-180');
-    if (!board || !gltf.animations.length) {
+    const deck = gltf.scene.getObjectByName('Hangboard-180');
+    const clip = gltf.animations[0];
+    const deckPositions = clip?.tracks.find(track => track.name === `${deck?.name}.position`)?.values;
+    if (!deck || !deckPositions) {
       status.textContent = 'The bundled hangboard could not be loaded.';
       return;
     }
+    board = deck;
     colorGripSurfaces(board);
     animateCords(board);
     model.add(gltf.scene);
     mixer = new AnimationMixer(gltf.scene);
-    action = mixer.clipAction(gltf.animations[0]);
+    action = mixer.clipAction(clip);
+    clipEndpointSum = deckPositions[1] + deckPositions.at(-2);
     action.setLoop(LoopOnce, 1);
     action.play();
     action.paused = true;
@@ -353,12 +359,12 @@ if (renderer) {
   }
 
   function sampleBoard() {
-    if (stockBoardY !== undefined) board.position.y = stockBoardY;
+    if (clipBoardY !== undefined) board.position.y = clipBoardY;
     action.time = animationTime;
     mixer.update(0);
-    stockBoardY = board.position.y;
+    clipBoardY = board.position.y;
     cordMotion.cordUp.value.set(0, 1, 0).applyQuaternion(inverseBoardRotation.copy(board.quaternion).invert());
-    cordMotion.cordSpan.value = suspensionPoint.y - stockBoardY - 0.07;
+    cordMotion.cordSpan.value = suspensionPoint.y - clipBoardY - 0.07;
     dirty = true;
   }
 
@@ -366,15 +372,16 @@ if (renderer) {
     const load = pose.hanging && !rolling ? 1 : 0;
     tension = reduce ? load : MathUtils.damp(tension, load, 10, delta);
     const offset = rollLift;
-    const loadOffset = -0.022 * tension;
+    // Flip the authored deck height without swapping the faces or the cord wraps.
+    const deckDelta = clipEndpointSum - 2 * clipBoardY - 0.022 * tension;
     const slackTarget = pose.workout ? 0.026 * (1 - tension) : 0;
     const slack = reduce ? slackTarget : MathUtils.damp(cordMotion.cordSlack.value, slackTarget, 14, delta);
     if (Math.abs(offset - adjustmentOffset) > 0.00001 ||
-        Math.abs(loadOffset - cordMotion.cordLoad.value) > 0.00001 ||
+        Math.abs(deckDelta - cordMotion.cordStretch.value) > 0.00001 ||
         Math.abs(slack - cordMotion.cordSlack.value) > 0.00001) dirty = true;
     adjustmentOffset = offset;
-    board.position.y = stockBoardY + adjustmentOffset + loadOffset;
-    cordMotion.cordLoad.value = loadOffset;
+    board.position.y = clipBoardY + adjustmentOffset + deckDelta;
+    cordMotion.cordStretch.value = deckDelta;
     cordMotion.cordSlack.value = slack;
   }
 

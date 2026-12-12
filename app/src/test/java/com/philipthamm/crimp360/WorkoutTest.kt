@@ -186,8 +186,9 @@ class WorkoutTest {
     }
 
     @Test
-    fun midpointFiresOnceInEachTimedPhaseAcrossPauses() {
-        val workout = Workout(plan, 1, 0)
+    fun eligibleMidpointsFireOnceAcrossPauses() {
+        val longTimers = plan.copy(exercises = listOf(exercise.copy(warmUp = 10, hang = 10, rest = 10)))
+        val workout = Workout(longTimers, 1, 0)
         val phases = mutableListOf<String>()
         fun tick(now: Long) = workout.tick(now, midpoint = { phases.add(workout.displayedPhase) })
 
@@ -198,19 +199,38 @@ class WorkoutTest {
         tick(10000)
         workout.resume(10000)
         tick(15000)
-        tick(17500)
         tick(20000)
-        tick(20500)
-        tick(22500)
-        workout.pause(22500)
-        workout.resume(24000)
-        tick(26500)
-        tick(29000)
-        tick(29500)
-        tick(31500)
-        tick(32000)
-        tick(33000)
-        assertEquals(listOf("Flip to short edges", "Get ready", "Hang", "Resume in", "Rest"), phases)
+        tick(20100)
+        tick(25000)
+        tick(25500)
+        tick(30500)
+        workout.pause(30500)
+        workout.resume(32000)
+        tick(34500)
+        tick(37000)
+        tick(37500)
+        tick(40000)
+        tick(42500)
+        tick(43000)
+        tick(48000)
+        tick(49000)
+        assertEquals(listOf("Flip to short edges", "Warm-up", "Hang", "Rest"), phases)
+    }
+
+    @Test
+    fun midpointYieldsToTheFinalCountdownWithinOneSecond() {
+        for (duration in listOf(5, 6, 8, 9, 10)) {
+            val workout = Workout(plan.copy(exercises = listOf(exercise.copy(warmUp = duration))), 1, 0)
+            workout.confirmBoard(0)
+            val countdown = mutableListOf<Int>()
+            val midpoints = mutableListOf<Long>()
+            for (now in 500L..(duration * 1000L) step 500L) {
+                workout.tick(now, cue = countdown::add) { midpoints.add(now) }
+            }
+            assertEquals("Duration $duration", listOf(3, 2, 1, 0), countdown)
+            assertEquals("Duration $duration",
+                if (duration > 8) listOf(duration * 500L) else emptyList<Long>(), midpoints)
+        }
     }
 
     @Test
