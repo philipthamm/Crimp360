@@ -4,26 +4,27 @@ import { BoardAdjustment, adjustmentPause } from './board-motion.mjs';
 
 const duration = 2.833;
 
-test('Unwinding lifts the assembly first and winding lowers it after the clip', () => {
+test('The flip to short edges lifts first and the flip to deep edges lowers last', () => {
   const board = new BoardAdjustment(duration);
-  board.update(0.2, true, false, false);
-  assert.equal(board.time, 0);
-  assert.ok(board.lift > 0);
-  board.update(0.3, true, false, false);
-  const raised = board.lift;
-  assert.ok(board.time > 0);
-  board.update(1.4, true, false, false);
-  assert.equal(board.lift, raised);
-  board.update(3, true, false, false);
+  board.update(0, true, false, true);
+  board.update(0.2, false, false, false);
   assert.equal(board.time, duration);
-  assert.equal(board.lift, raised);
+  assert.ok(board.lift > 0);
+  board.update(0.3, false, false, false);
+  const raised = board.lift;
+  assert.ok(board.time < duration);
   board.update(1.4, false, false, false);
+  assert.equal(board.lift, raised);
+  board.update(3, false, false, false);
+  assert.equal(board.time, 0);
+  assert.equal(board.lift, raised);
+  board.update(1.4, true, false, false);
   assert.ok(board.time > 0 && board.time < duration);
   assert.equal(board.lift, raised);
-  board.update(duration - 1.4 + 0.2, false, false, false);
-  assert.equal(board.time, 0);
+  board.update(duration - 1.4 + 0.2, true, false, false);
+  assert.equal(board.time, duration);
   assert.ok(board.lift > 0 && board.lift < raised);
-  board.update(adjustmentPause, false, false, false);
+  board.update(adjustmentPause, true, false, false);
   assert.equal(board.lift, 0);
 });
 
@@ -31,7 +32,7 @@ test('A repeated adjustment turns back from the endpoint without jumping', () =>
   const board = new BoardAdjustment(duration);
   board.update(0, true, true, false);
   assert.equal(board.time, 0);
-  board.update(duration + 0.42 + adjustmentPause, true, true, false);
+  board.update(duration + adjustmentPause, true, true, false);
   assert.equal(board.time, duration);
   board.update(0.5, true, true, false);
   assert.ok(board.time > 0 && board.time < duration);
@@ -48,8 +49,8 @@ test('A repeated adjustment turns back from the endpoint without jumping', () =>
 test('Reduced motion settles an adjustment immediately', () => {
   const board = new BoardAdjustment(duration);
   board.update(0.4, true, true, false);
-  board.update(0, false, true, true);
-  assert.equal(board.time, 0);
+  board.update(0, true, true, true);
+  assert.equal(board.time, duration);
   assert.equal(board.lift, 0);
   assert.equal(board.leg, undefined);
 });

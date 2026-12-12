@@ -4,10 +4,15 @@ const closeupSeconds = 4;
 
 export class GripShowcase {
   constructor(grips, deep, random = Math.random) {
-    this.grips = grips;
+    this.grips = new Map();
+    for (const grip of grips) {
+      if (!this.grips.has(grip.label)) this.grips.set(grip.label, { pockets: [], remaining: [] });
+      this.grips.get(grip.label).pockets.push(grip);
+    }
     this.deep = deep;
     this.random = random;
     this.remainingGrips = [];
+    this.recentGrips = [];
     this.overview();
   }
 
@@ -18,12 +23,13 @@ export class GripShowcase {
   }
 
   nextGrip() {
-    if (this.remainingGrips.length === 0) this.remainingGrips = [...this.grips];
-    const candidates = this.remainingGrips;
-    const pick = Math.floor(this.random() * candidates.length);
-    const index = candidates.length > 1 && candidates[pick] === this.selected
-      ? (pick + 1) % candidates.length : pick;
-    this.selected = candidates.splice(index, 1)[0];
+    if (this.remainingGrips.length === 0) this.remainingGrips = [...this.grips.keys()];
+    const candidates = this.remainingGrips.filter(label => !this.recentGrips.includes(label));
+    const label = candidates[Math.floor(this.random() * candidates.length)];
+    const group = this.grips.get(label);
+    if (group.remaining.length === 0) group.remaining = [...group.pockets];
+    const index = Math.floor(this.random() * group.remaining.length);
+    this.selected = group.remaining[index];
   }
 
   update(delta, boardReady) {
@@ -60,6 +66,12 @@ export class GripShowcase {
   zoom() {
     this.phase = 'zoom';
     this.preview = this.selected;
+    const { label } = this.selected;
+    this.remainingGrips.splice(this.remainingGrips.indexOf(label), 1);
+    const { remaining } = this.grips.get(label);
+    remaining.splice(remaining.indexOf(this.selected), 1);
+    this.recentGrips.unshift(label);
+    this.recentGrips.length = Math.min(this.recentGrips.length, 3, this.grips.size - 1);
     this.seconds = cameraTravelSeconds;
   }
 }
