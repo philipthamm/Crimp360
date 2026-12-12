@@ -12,3 +12,4 @@
 - Test timer transitions, manual controls, persistence, JSON round trips and update integrity.
 - Use only a Pixel 5-sized Android emulator for device tests and screenshots. Keep device checks to a short smoke test of the affected flow. Watch animations at normal speed. Capture screenshots when they help review a change or update the README.
 - Never mark unverified work complete. Report actual test results and blockers. CI publishes beta APKs after successful checks on `main`. Stable APK releases require the owner's approval.
+- For an explicit release request, prepare the release assets as needed and publish the release directly on GitHub. Skip emulator tests and do not wait for CI. End the release task once publication on GitHub is confirmed.
