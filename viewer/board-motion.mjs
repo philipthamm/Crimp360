@@ -33,7 +33,7 @@ export class BoardAdjustment {
     this.leg = { from: this.time, target, distance, seconds, slope, startLift, liftTime };
   }
 
-  update(delta, deep, repeat, reduce) {
+  update(delta, deep, repeat, reduce, holdAtTarget = false) {
     const target = deep ? this.duration : 0;
     if (reduce) {
       this.time = target;
@@ -47,11 +47,11 @@ export class BoardAdjustment {
       if ((!repeat || this.target !== target) && this.leg?.target !== target) {
         this.start(target);
       }
-      if (repeat && !this.leg) {
-        this.start(this.time === target ? this.duration - target : target);
-      }
       this.target = target;
       this.repeat = repeat;
+    }
+    if (repeat && !this.leg && (!holdAtTarget || this.time !== target)) {
+      this.start(this.time === target ? this.duration - target : target);
     }
     if (!this.leg) return;
     const { from, target: end, distance, seconds, slope, startLift, liftTime } = this.leg;
@@ -72,7 +72,8 @@ export class BoardAdjustment {
     this.lift = end === 0 ? raisedHeight : startLift * (1 - MathUtils.smoothstep(afterRoll, 0, lowerSeconds));
     const linger = end === this.target || !repeat ? adjustmentPause : end === this.duration ? lowerSeconds : 0;
     if (t === 1 && afterRoll + 1e-9 >= linger) {
-      this.start(repeat ? this.duration - end : end);
+      const continueLoop = repeat && (!holdAtTarget || end !== target);
+      this.start(continueLoop ? this.duration - end : end);
     }
   }
 }

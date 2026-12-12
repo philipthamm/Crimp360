@@ -75,3 +75,61 @@ export class GripShowcase {
     this.seconds = cameraTravelSeconds;
   }
 }
+
+export class WorkoutGripPreview {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.phase = 'overview';
+    this.seconds = 0;
+    this.key = undefined;
+    this.shownKey = undefined;
+    this.preview = undefined;
+  }
+
+  holdsBoard(key) {
+    return Boolean(key) && (key !== this.key || this.phase !== 'overview' || this.seconds <= 0.000001);
+  }
+
+  update(delta, key, pose, boardReady) {
+    if (key !== this.key) {
+      this.key = key;
+      if (this.preview) {
+        this.pullBack();
+        return;
+      }
+      if (this.phase === 'overview') this.seconds = 0;
+    }
+    this.seconds = Math.max(0, this.seconds - delta);
+    if (this.seconds > 0.000001) return;
+    switch (this.phase) {
+      case 'overview':
+        if (key && boardReady) {
+          this.phase = 'zoom';
+          this.shownKey = key;
+          this.preview = { ...pose.grip, offset: pose.grip.x, deep: pose.deep };
+          this.seconds = cameraTravelSeconds;
+        }
+        break;
+      case 'zoom':
+        this.phase = 'hold';
+        this.seconds = 2;
+        break;
+      case 'hold':
+        this.pullBack();
+        break;
+      case 'pullback':
+        this.phase = 'overview';
+        this.seconds = key === this.shownKey ? 10 : 0;
+        break;
+    }
+  }
+
+  pullBack() {
+    this.phase = 'pullback';
+    this.preview = undefined;
+    this.seconds = cameraTravelSeconds;
+  }
+}

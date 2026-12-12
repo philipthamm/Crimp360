@@ -339,8 +339,10 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             pause.tooltipText = action
         }
         val loopAdjustment = (needsBoard || adjustingBoard) && workout.remaining > BOARD_SETTLE_MILLIS
+        val preparing = needsBoard || step.phase == Phase.WARM_UP || (adjustingBoard && step.phase == Phase.TRANSITION)
+        val previewPhase = if (preparing && !workout.isPaused) "${step.exercise}:${step.phase.name}" else null
         host.board.show(exercise.grip.position, exercise, workout = true,
-            loopAdjustment = loopAdjustment, hanging = hanging)
+            loopAdjustment = loopAdjustment, hanging = hanging, previewPhase = previewPhase)
     }
 
     private fun showProperty(anchor: View, title: String, value: String) {

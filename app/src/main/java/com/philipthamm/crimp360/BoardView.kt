@@ -21,6 +21,7 @@ internal class BoardView(context: Context) : WebView(context) {
     private var lastWorkout = false
     private var lastLoopAdjustment = false
     private var lastHanging = false
+    private var lastPreviewPhase: String? = null
     private var lastReducedMotion = false
     private var workoutInset = 0f
     private var pose = JSONObject().put("deep", false)
@@ -70,26 +71,29 @@ internal class BoardView(context: Context) : WebView(context) {
 
     fun show(
         position: Position, exercise: Exercise? = null, home: Boolean = false, workout: Boolean = false,
-        loopAdjustment: Boolean = false, hanging: Boolean = false,
+        loopAdjustment: Boolean = false, hanging: Boolean = false, previewPhase: String? = null,
     ) {
         val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
         if (lastPosition == position && lastExercise == exercise &&
             lastHome == home && lastWorkout == workout &&
-            lastLoopAdjustment == loopAdjustment && lastHanging == hanging && lastReducedMotion == reducedMotion) return
+            lastLoopAdjustment == loopAdjustment && lastHanging == hanging &&
+            lastPreviewPhase == previewPhase && lastReducedMotion == reducedMotion) return
         lastPosition = position
         lastExercise = exercise
         lastHome = home
         lastWorkout = workout
         lastLoopAdjustment = loopAdjustment
         lastHanging = hanging
+        lastPreviewPhase = previewPhase
         lastReducedMotion = reducedMotion
         val next = JSONObject().put("deep", position == Position.DEEP)
             .put("home", home).put("workout", workout)
             .put("loopAdjustment", loopAdjustment).put("hanging", hanging).put("reducedMotion", reducedMotion)
+            .put("previewPhase", previewPhase)
         exercise?.takeIf { it.issue() == null }?.grip?.let { next.put("grip", gripPose(it)) }
         if (home) {
             next.put("grips", JSONArray(Grip.entries.map {
-                gripPose(it).put("deep", it.position == Position.DEEP).put("label", it.title)
+                gripPose(it).put("deep", it.position == Position.DEEP)
             }))
         }
         pose = next
@@ -97,7 +101,7 @@ internal class BoardView(context: Context) : WebView(context) {
     }
 
     private fun gripPose(grip: Grip) = JSONObject()
-        .put("x", grip.xMillimeters / 1000.0).put("inset", grip.inset)
+        .put("x", grip.xMillimeters / 1000.0).put("inset", grip.inset).put("label", grip.title)
 
     fun setActive(active: Boolean) {
         if (this.active == active) return

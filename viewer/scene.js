@@ -5,7 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BoardAdjustment } from './board-motion.mjs';
-import { cameraTravelSeconds, GripShowcase } from './grip-showcase.mjs';
+import { cameraTravelSeconds, GripShowcase, WorkoutGripPreview } from './grip-showcase.mjs';
 
 const background = 0x101719;
 const stage = new Scene();
@@ -121,6 +121,7 @@ if (renderer) {
 
   let cameraGoal;
   let workoutInset = 0;
+  let viewportHeight = 0;
   let board;
   let action;
   let mixer;
@@ -129,6 +130,7 @@ if (renderer) {
   let clipBoardY;
   let clipEndpointSum;
   let showcase;
+  const workoutPreview = new WorkoutGripPreview();
   let resumeShowcase = false;
   let pulseTime = 0;
   let tension = 0;
@@ -159,6 +161,7 @@ if (renderer) {
   controls.addEventListener('start', () => {
     cameraGoal = undefined;
     interaction = true;
+    workoutPreview.reset();
     if (showcase) {
       showcase.overview();
       resumeShowcase = true;
@@ -181,17 +184,18 @@ if (renderer) {
     const { innerWidth: width, innerHeight: height } = window;
     if (!width || !height) return;
     const bottom = pose.workout ? Math.round(height * workoutInset) : 0;
-    camera.aspect = width / (height - bottom);
+    viewportHeight = height - bottom;
+    camera.aspect = width / viewportHeight;
     controls.minDistance = pose.home ? 0.15 : 0.20;
     camera.updateProjectionMatrix();
-    renderer.setViewport(0, bottom, width, height - bottom);
+    renderer.setViewport(0, bottom, width, viewportHeight);
     if (!interaction) frame(pose, 0, immediate);
     dirty = true;
   }
 
   window.setWorkoutBoardInset = fraction => {
     workoutInset = MathUtils.clamp(fraction, 0, 0.85);
-    if (requested.workout) fitViewport(requested, true);
+    if (requested.workout) fitViewport(lastPose?.workout ? lastPose : requested, true);
   };
   window.addEventListener('resize', resize);
   resize();
@@ -209,7 +213,7 @@ if (renderer) {
     const position = new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth);
     if (preview && board) {
       const face = pose.deep ? -1 : 1;
-      const distance = Math.max(0.15, 0.123 / (field * Math.min(1, camera.aspect)));
+      const distance = Math.max(pose.workout ? 0.20 : 0.15, 0.123 / (field * Math.min(1, camera.aspect)));
       target.copy(focusGrip(preview, face));
       position.copy(board.localToWorld(new Vector3(preview.offset, 0.014 * face, (0.019 + distance) * face)));
     }
@@ -238,8 +242,8 @@ if (renderer) {
   }
 
   function updateGripCallout(pose, automatic) {
-    const show = Boolean(pose.preview && automatic && showcase?.phase === 'hold');
-    if (callout.hidden !== !pose.home) callout.hidden = !pose.home;
+    const phase = pose.home ? showcase?.phase : workoutPreview.phase;
+    const show = Boolean(pose.preview && automatic && phase === 'hold');
     if (show !== calloutVisible) {
       calloutVisible = show;
       callout.classList.toggle('visible', show);
@@ -250,11 +254,12 @@ if (renderer) {
       calloutLabel.textContent = annotatedGrip.label;
       calloutWidth = calloutLabel.offsetWidth;
     }
-    if (!show && showcase?.phase !== 'pullback') return;
+    if (!show && phase !== 'pullback') return;
     if (!annotatedGrip) return;
 
     camera.updateMatrixWorld();
-    const { innerWidth: width, innerHeight: height } = window;
+    const width = window.innerWidth;
+    const height = viewportHeight;
     projectedGrip.copy(focusGrip(annotatedGrip, annotatedGrip.deep ? -1 : 1)).project(camera);
     const x = (projectedGrip.x + 1) * width / 2;
     const y = (1 - projectedGrip.y) * height / 2;
@@ -397,7 +402,8 @@ if (renderer) {
   }
 
   function render(now) {
-    const delta = MathUtils.clamp((now - time) / 1000, 0, 0.1);
+    const delta = Math.max(0, (now - time) / 1000);
+    const motionDelta = Math.min(delta, 0.1);
     time = now;
     let ambient = false;
     let updateCallout = false;
@@ -405,30 +411,37 @@ if (renderer) {
       if (lastPose?.home !== requested.home || lastPose?.workout !== requested.workout) {
         resumeMotionAt = 0;
         resumeShowcase = false;
+        workoutPreview.reset();
       }
       const automatic = !interaction && now >= resumeMotionAt;
       updateCallout = automatic;
       const reduce = requested.reducedMotion || reducedMotion.matches;
       if (!requested.home || reduce) showcase = undefined;
-      const pose = requested.home && !reduce ? homePose(delta, automatic) : requested;
-      adjustment.update(pose.home && !automatic ? 0 : delta, pose.deep, pose.loopAdjustment ?? false, reduce);
+      let pose = requested.home && !reduce ? homePose(delta, automatic) : requested;
+      const previewKey = pose.workout && automatic && !reduce && pose.grip ? pose.previewPhase : undefined;
+      adjustment.update(pose.home && !automatic ? 0 : delta, pose.deep, pose.loopAdjustment ?? false, reduce,
+        workoutPreview.holdsBoard(previewKey));
       if (animationTime !== adjustment.time) {
         animationTime = adjustment.time;
         sampleBoard();
       }
       const rolling = animationTime !== (pose.deep ? adjustment.duration : 0);
       if (pose.hanging && !lastPose?.hanging) pulseTime = 0;
-      updateHighlight(pose, rolling, delta, reduce);
-      updateCordMotion(pose, delta, reduce, rolling, adjustment.lift);
-      ambient = moveModel(pose, now, delta, reduce);
+      updateHighlight(pose, rolling, motionDelta, reduce);
+      updateCordMotion(pose, motionDelta, reduce, rolling, adjustment.lift);
+      if (pose.workout) {
+        const ready = !adjustment.leg && highlight.gripGlow.value === 1;
+        workoutPreview.update(delta, previewKey, pose, ready);
+        if (workoutPreview.preview) pose = { ...pose, preview: workoutPreview.preview };
+      }
+      ambient = moveModel(pose, now, motionDelta, reduce);
 
       if (pose.workout !== lastPose?.workout) fitViewport(pose, pose.workout);
-      else if (pose.home !== lastPose?.home || (!pose.home && (pose.deep !== lastPose?.deep ||
-          pose.grip?.x !== lastPose?.grip?.x || pose.grip?.inset !== lastPose?.grip?.inset))) frame(pose);
-      else if (pose.home && automatic && (pose.preview !== lastPose?.preview || resumeShowcase)) {
-        frame(pose, cameraTravelSeconds);
+      else if (automatic && (pose.preview !== lastPose?.preview || pose.home && resumeShowcase)) {
+        frame(pose, reduce ? 0 : cameraTravelSeconds, reduce);
         resumeShowcase = false;
-      }
+      } else if (pose.home !== lastPose?.home || (!pose.home && (pose.deep !== lastPose?.deep ||
+          pose.grip?.x !== lastPose?.grip?.x || pose.grip?.inset !== lastPose?.grip?.inset))) frame(pose);
       if (pose.preview && automatic) {
         const focus = focusGrip(pose.preview, pose.deep ? -1 : 1);
         if (cameraGoal) cameraGoal.target.copy(focus);
@@ -437,7 +450,7 @@ if (renderer) {
           controls.target.add(focus);
         }
       }
-      if (pose.workout && workoutInset > 0 && automatic && (cameraGoal || adjustment.leg)) {
+      if (pose.workout && !pose.preview && workoutInset > 0 && automatic && (cameraGoal || adjustment.leg)) {
         if (!cameraGoal) frame(pose);
         const targetY = workoutTargetY(cameraGoal.position.z);
         cameraGoal.target.y = targetY;

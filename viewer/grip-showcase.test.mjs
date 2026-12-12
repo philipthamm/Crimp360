@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraTravelSeconds, GripShowcase } from './grip-showcase.mjs';
+import { cameraTravelSeconds, GripShowcase, WorkoutGripPreview } from './grip-showcase.mjs';
 
 test('Close-ups follow five-second overviews and hold for four seconds after the camera settles', () => {
   const short = { label: 'Outer edge · 20 mm', deep: false, offset: 0.14 };
@@ -49,4 +49,47 @@ test('Three distinct grips separate repeats across reshuffles and board flips', 
     showcase.update(cameraTravelSeconds, true);
   }
   assert.equal(seen.size, pockets.length);
+});
+
+test('Workout previews wait for a settled board and repeat ten seconds after returning', () => {
+  const preview = new WorkoutGripPreview();
+  const phase = '0:WARM_UP';
+  const pose = { grip: { label: 'Outer edge · 30 mm', x: 0.144 }, deep: true };
+  preview.update(3, phase, pose, false);
+  assert.equal(preview.preview, undefined);
+  assert.ok(preview.holdsBoard(phase));
+  preview.update(0, phase, pose, true);
+  assert.deepEqual(preview.preview, { ...pose.grip, offset: 0.144, deep: true });
+  preview.update(cameraTravelSeconds, phase, pose, true);
+  assert.equal(preview.phase, 'hold');
+  preview.update(1.9, phase, pose, true);
+  assert.equal(preview.phase, 'hold');
+  preview.update(0.1, phase, pose, true);
+  assert.equal(preview.phase, 'pullback');
+  assert.equal(preview.preview, undefined);
+  preview.update(cameraTravelSeconds, phase, pose, true);
+  preview.update(9.9, phase, pose, true);
+  assert.ok(!preview.holdsBoard(phase));
+  preview.update(0.1, phase, pose, false);
+  assert.ok(preview.holdsBoard(phase));
+  assert.equal(preview.phase, 'overview');
+  preview.update(2, phase, pose, true);
+  assert.equal(preview.phase, 'zoom');
+});
+
+test('Ending setup clears the label and pulls back even if warm-up follows immediately', () => {
+  const preview = new WorkoutGripPreview();
+  const pose = { grip: { label: 'Outer edge · 20 mm', x: 0.144 }, deep: false };
+  preview.update(0, '0:CHANGE', pose, true);
+  preview.update(cameraTravelSeconds, '0:CHANGE', pose, true);
+  preview.update(0, '0:WARM_UP', pose, true);
+  assert.equal(preview.phase, 'pullback');
+  assert.equal(preview.preview, undefined);
+  preview.update(cameraTravelSeconds, '0:WARM_UP', pose, true);
+  preview.update(0, '0:WARM_UP', pose, true);
+  assert.equal(preview.phase, 'zoom');
+  preview.update(0, undefined, pose, true);
+  preview.update(20, undefined, pose, true);
+  assert.equal(preview.phase, 'overview');
+  assert.equal(preview.preview, undefined);
 });

@@ -1,6 +1,7 @@
 package com.philipthamm.crimp360
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.view.Gravity
 import android.view.View
@@ -53,16 +54,20 @@ internal fun MainActivity.showHistory() {
                         val cell = if (day in 1..month.lengthOfMonth()) {
                             val date = month.atDay(day)
                             val count = totals[date] ?: 0
-                            button(if (count > 0) "$day •" else "$day", primary = historyDate == date) {
-                                historyDate = date.takeUnless { it == historyDate }
+                            val selected = historyDate == date
+                            button(if (count > 0) "$day •" else "$day") {
+                                historyDate = date.takeUnless { selected }
                                 historyMonth = month
                                 showHistory()
                             }.apply {
+                                background = ripple(Color.TRANSPARENT, 16)
+                                setTextColor(if (selected) MINT else PAPER)
+                                if (selected) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
                                 setPadding(0, 0, 0, 0)
                                 minimumWidth = 0
                                 minWidth = 0
                                 contentDescription = "${date.format(fullDate)}. $count workouts."
-                                isSelected = historyDate == date
+                                isSelected = selected
                             }
                         } else View(this@showHistory)
                         addView(cell, LinearLayout.LayoutParams(0, dp(48), 1f))
