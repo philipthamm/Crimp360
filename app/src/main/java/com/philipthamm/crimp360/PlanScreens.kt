@@ -85,13 +85,13 @@ internal fun MainActivity.showEditor() {
     val exercise = plan.exercises.getOrNull(editorIndex)
     board.show(exercise?.grip?.position ?: Position.SHORT, exercise)
     render(Screen.EDITOR, "Edit plan", ::leaveEditor, useBoard = true, actions = {
-        addView(button("Save") {
-            val current = draft ?: return@button
+        addView(iconButton(R.drawable.ic_check, "Save plan") {
+            val current = draft ?: return@iconButton
             val checked = current.copy(name = current.name.trim())
             val problem = checked.issue()
             if (problem != null) {
                 toast(problem)
-                return@button
+                return@iconButton
             }
             val plans = if (library.plans.any { it.id == checked.id }) {
                 library.plans.map { if (it.id == checked.id) checked else it }
@@ -137,22 +137,16 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
                 contentDescription = "Planned duration ${clock(plan.duration)}"
             }, LinearLayout.LayoutParams(0, -2, 1f))
             if (plan.exercises.size < MAX_EXERCISES) {
-                addView(button("Add exercise") {
-                    val current = draft ?: return@button
-                    editorIndex = current.exercises.size
+                addView(iconButton(R.drawable.ic_add, "Add exercise") {
+                    val current = draft ?: return@iconButton
                     draft = current.copy(exercises = current.exercises + Exercise())
-                    showEditor()
-                    showExercise(editorIndex)
+                    showExercise(current.exercises.size)
                 })
             }
         })
         for ((index, item) in plan.exercises.withIndex()) {
             addView(line().apply {
-                addView(actionRow(item.grip.title) {
-                    editorIndex = index
-                    board.show(item.grip.position, item)
-                    showExercise(index)
-                }.apply {
+                addView(actionRow(item.grip.title) { showExercise(index) }.apply {
                     val weight = weightLabel(item.weight)
                     addView(line().apply {
                         addView(exerciseFact(R.drawable.ic_technique, item.technique.label, "Technique, ${item.technique.label}"),
@@ -163,9 +157,7 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
                     addView(exerciseFact(R.drawable.ic_repeat, "${item.sets} × ${item.repetitions} × ${item.hang}s",
                         "Sets, ${item.sets}. Repetitions, ${item.repetitions}. Seconds per hang, ${item.hang}"))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(button("More") { exerciseActions(index) }.apply {
-                    contentDescription = "More options for exercise ${index + 1}"
-                })
+                addView(iconButton(R.drawable.ic_edit, "Actions for exercise ${index + 1}") { exerciseActions(index) })
             })
         }
     })
@@ -174,6 +166,7 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
 private fun MainActivity.exerciseActions(index: Int) {
     val plan = draft ?: return
     val options = buildList {
+        add("Edit")
         if (index > 0) add("Move up")
         if (index < plan.exercises.lastIndex) add("Move down")
         if (plan.exercises.size < MAX_EXERCISES) add("Duplicate")
@@ -183,6 +176,7 @@ private fun MainActivity.exerciseActions(index: Int) {
         .setItems(options.toTypedArray()) { _, selection ->
             val exercises = draft?.exercises?.toMutableList() ?: return@setItems
             when (options[selection]) {
+                "Edit" -> return@setItems showExercise(index)
                 "Move up" -> { val item = exercises.removeAt(index); exercises.add(index - 1, item); editorIndex = index - 1 }
                 "Move down" -> { val item = exercises.removeAt(index); exercises.add(index + 1, item); editorIndex = index + 1 }
                 "Duplicate" -> { exercises.add(index + 1, exercises[index]); editorIndex = index + 1 }
@@ -195,6 +189,7 @@ private fun MainActivity.exerciseActions(index: Int) {
 
 private fun MainActivity.showExercise(index: Int) {
     val initial = draft?.exercises?.getOrNull(index) ?: return
+    editorIndex = index
     val grips = Grip.selectable
     val grip = choice(grips.map(Grip::choice), grips.indexOf(initial.grip.trainingGrip), "Grip")
     val technique = choice(Technique.entries.map(Technique::label), initial.technique.ordinal, "Grip technique")

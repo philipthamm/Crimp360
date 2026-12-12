@@ -23,11 +23,11 @@ internal const val BG = 0xff101719.toInt()
 internal const val PANEL = 0xff192427.toInt()
 internal const val PAPER = 0xffeef6f2.toInt()
 internal const val MUTED = 0xffaebfba.toInt()
-internal const val GOLD = 0xffe5bf80.toInt()
-internal const val MINT = 0xff90e9c3.toInt()
 internal const val RED = 0xffffa69d.toInt()
 internal const val BADGE_GREEN = 0xff35a85c.toInt()
 private const val ROUND_BUTTON_SIZE = 52
+
+internal val Context.accentColor get() = getColor(R.color.ui_accent)
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
@@ -48,15 +48,17 @@ internal fun Context.panel(color: Int, radius: Int) = GradientDrawable().apply {
     cornerRadius = dp(radius).toFloat()
 }
 
-internal fun Context.ripple(color: Int, radius: Int) =
-    RippleDrawable(ColorStateList.valueOf(if (color == GOLD) 0x33101719 else 0x2ee5bf80),
-        panel(color, radius), panel(Color.WHITE, radius))
+internal fun Context.ripple(color: Int, radius: Int): RippleDrawable {
+    val accent = accentColor
+    val tint = if (color == accent) 0x22ffffff else (accent and 0x00ffffff) or 0x18000000
+    return RippleDrawable(ColorStateList.valueOf(tint), panel(color, radius), panel(Color.WHITE, radius))
+}
 
 internal fun Context.iconButton(icon: Int, label: String, action: () -> Unit) =
     ImageButton(this).apply {
         layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         setImageResource(icon)
-        imageTintList = ColorStateList.valueOf(GOLD)
+        imageTintList = ColorStateList.valueOf(accentColor)
         background = ripple(PANEL, 16)
         contentDescription = label
         tooltipText = label
@@ -80,7 +82,7 @@ internal fun Context.exerciseFact(icon: Int, value: String, description: String)
     text(value, 14f, PAPER).apply {
         gravity = Gravity.CENTER_VERTICAL
         val symbol = requireNotNull(getDrawable(icon)).mutate().apply {
-            setTint(GOLD)
+            setTint(accentColor)
             setBounds(0, 0, dp(18), dp(18))
         }
         setCompoundDrawablesRelative(symbol, null, null, null)
@@ -121,7 +123,7 @@ internal fun LinearLayout.addWorkoutProperties(
     fun property(icon: Int, title: String, detail: String, value: String) {
         addView(Button(context).apply {
             val symbol = requireNotNull(context.getDrawable(icon)).mutate().apply {
-                setTint(GOLD)
+                setTint(context.accentColor)
                 val size = context.dp(20)
                 setBounds(0, 0, size, size)
             }

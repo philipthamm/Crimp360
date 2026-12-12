@@ -24,6 +24,48 @@ class WorkoutTest {
     }
 
     @Test
+    fun confirmingDuringTheFirstWarmUpKeepsItsTimeAndProgress() {
+        val workout = Workout(plan.copy(exercises = listOf(exercise.copy(warmUp = 12))), 1, 0)
+        assertTrue(workout.needsBoard)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
+        assertEquals(12000L, workout.remaining)
+        assertEquals(24000L, workout.workoutRemaining)
+        workout.tick(2250)
+        workout.confirmBoard(2250)
+        assertFalse(workout.needsBoard)
+        assertEquals("Warm-up", workout.displayedPhase)
+        assertEquals(9750L, workout.remaining)
+        assertEquals(21750L, workout.workoutRemaining)
+        assertEquals(2250L, workout.snapshot().elapsed)
+        workout.tick(12000)
+        workout.tick(12500)
+        assertEquals(Phase.HOLD, workout.current.phase)
+        assertEquals(12500L, workout.workoutElapsed)
+        assertEquals(12000L, workout.snapshot().elapsed)
+        assertEquals(11500L, workout.workoutRemaining)
+        assertTrue(workout.canBack)
+        workout.previous(12500)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
+        assertFalse(workout.needsBoard)
+    }
+
+    @Test
+    fun firstWarmUpPlaysItsCountdownAndStartsTheHangWithoutConfirmation() {
+        val warmUp = exercise.copy(warmUp = 3, repetitions = 1)
+        val workout = Workout(plan.copy(exercises = listOf(warmUp)), 1, 0)
+        val cues = mutableListOf<Int>()
+        workout.playCountdown(cues::add)
+        for (now in 1000L..3000L step 1000L) workout.tick(now, cues::add)
+        assertEquals(listOf(3, 2, 1, 0), cues)
+        assertTrue(workout.needsBoard)
+        workout.tick(3500, cues::add)
+        assertEquals(Phase.HOLD, workout.current.phase)
+        assertTrue(workout.isHolding)
+        assertFalse(workout.needsBoard)
+        assertEquals(3000L, workout.snapshot().elapsed)
+    }
+
+    @Test
     fun confirmingBoardAdvancesImmediatelyAndCompletesBothRepetitions() {
         val workout = Workout(plan, 1, 0)
         workout.confirmBoard(1000)
@@ -199,29 +241,24 @@ class WorkoutTest {
         tick(10000)
         workout.resume(10000)
         tick(15000)
-        tick(20000)
-        tick(20100)
-        tick(25000)
-        tick(25500)
-        tick(30500)
-        workout.pause(30500)
-        workout.resume(32000)
-        tick(34500)
-        tick(37000)
-        tick(37500)
-        tick(40000)
-        tick(42500)
-        tick(43000)
-        tick(48000)
-        tick(49000)
-        assertEquals(listOf("Flip to short edges", "Warm-up", "Hang", "Rest"), phases)
+        tick(15500)
+        tick(20500)
+        workout.pause(20500)
+        workout.resume(22000)
+        tick(24500)
+        tick(27000)
+        tick(27500)
+        tick(32500)
+        tick(33000)
+        tick(38000)
+        tick(39000)
+        assertEquals(listOf("Flip to short edges", "Hang", "Rest"), phases)
     }
 
     @Test
     fun midpointYieldsToTheFinalCountdownWithinOneSecond() {
         for (duration in 3..10) {
             val workout = Workout(plan.copy(exercises = listOf(exercise.copy(warmUp = duration))), 1, 0)
-            workout.confirmBoard(0)
             val countdown = mutableListOf<Int>()
             val midpoints = mutableListOf<Long>()
             for (now in 500L..(duration * 1000L) step 500L) {

@@ -16,7 +16,9 @@ internal enum class Phase(val label: String) {
 internal data class Step(val phase: Phase, val seconds: Int, val exercise: Int, val set: Int, val repetition: Int)
 
 internal fun Plan.steps(): List<Step> = buildList {
-    add(Step(Phase.CHANGE, BOARD_SETUP_SECONDS, 0, 1, 1))
+    if (exercises.firstOrNull()?.warmUp == 0) {
+        add(Step(Phase.CHANGE, BOARD_SETUP_SECONDS, 0, 1, 1))
+    }
     exercises.forEachIndexed { index, exercise ->
         val preparation = when {
             exercise.warmUp > 0 -> Phase.WARM_UP
@@ -40,10 +42,11 @@ internal fun Plan.steps(): List<Step> = buildList {
 
 internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     private val steps = plan.steps()
+    private val firstTrainingStep = if (steps.first().phase == Phase.CHANGE) 1 else 0
     private val timeAfterStep = LongArray(steps.size + 1).apply {
         for (i in steps.indices.reversed()) {
             val step = steps[i]
-            this[i] = this[i + 1] + step.seconds * 1000L + if (i == 0) 0L else ZERO_HOLD_MILLIS
+            this[i] = this[i + 1] + step.seconds * 1000L + if (step.phase == Phase.CHANGE) 0L else ZERO_HOLD_MILLIS
         }
     }
     private val holdIndices = steps.indices.filter { steps[it].phase == Phase.HOLD }
@@ -74,7 +77,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         get() {
             if (finished) return 0L
             val later = timeAfterStep[index + 1]
-            if (needsBoard) return remaining + later
+            if (current.phase == Phase.CHANGE) return remaining + later
             val zeroHold = if (zeroRemaining > 0) zeroRemaining else ZERO_HOLD_MILLIS
             val pendingHang = if (leadIn != null) current.seconds * 1000L - phaseMillis + ZERO_HOLD_MILLIS else 0L
             return remaining + zeroHold + pendingHang + later
@@ -93,7 +96,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     val isHolding get() = current.phase == Phase.HOLD && leadIn == null && zeroRemaining == 0L
     val completed get() = results.values.count { it.outcome == Outcome.COMPLETE }
     val totalHolds get() = holdIndices.size
-    val canBack get() = index > 1
+    val canBack get() = index > firstTrainingStep
     val canSkip get() = holdIndices.any { it >= index }
     val progress get() = if (finished && !aborted) 100 else index * 100 / steps.size
 
@@ -123,7 +126,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
             return
         }
         consumeTime(delta)
-        if (remaining <= timerMillis / 2 && (needsBoard || remaining > MIDPOINT_CLEARANCE_MILLIS)) {
+        if (remaining <= timerMillis / 2 && (current.phase == Phase.CHANGE || remaining > MIDPOINT_CLEARANCE_MILLIS)) {
             if (leadIn != null) {
                 if (!leadInMidpointPlayed) midpoint()
                 leadInMidpointPlayed = true
@@ -132,7 +135,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
                 phaseMidpointPlayed = true
             }
         }
-        if (needsBoard) {
+        if (current.phase == Phase.CHANGE) {
             if (remaining == 0L) {
                 confirmBoard(now)
                 playCountdown(cue)
@@ -147,7 +150,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     }
 
     fun playCountdown(cue: (Int) -> Unit) {
-        if (finished || paused || needsBoard) return
+        if (finished || paused || current.phase == Phase.CHANGE) return
         val seconds = remaining.secondsUp()
         if (seconds in 0..FINAL_COUNTDOWN_SECONDS && seconds != lastCue) {
             lastCue = seconds
@@ -157,8 +160,10 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     fun confirmBoard(now: Long) {
         if (finished || !needsBoard) return
-        if (!paused) consumeTime((now - lastTime).coerceAtLeast(0))
+        val standaloneSetup = current.phase == Phase.CHANGE
+        if (standaloneSetup && !paused) consumeTime((now - lastTime).coerceAtLeast(0))
         board = exercise.grip.position
+        if (!standaloneSetup) return
         paused = false
         lastTime = now
         move(index + 1)
@@ -271,7 +276,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         val used = min(remaining, delta)
         val countdown = leadIn
         if (countdown == null) phaseMillis += used else leadIn = countdown - used
-        if (needsBoard) setupAndZeroTime += used else elapsed += used
+        if (current.phase == Phase.CHANGE) setupAndZeroTime += used else elapsed += used
     }
 }
 
