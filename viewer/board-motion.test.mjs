@@ -54,3 +54,19 @@ test('Reduced motion settles an adjustment immediately', () => {
   assert.equal(board.lift, 0);
   assert.equal(board.leg, undefined);
 });
+
+test('A pending preview lets a running flip finish and holds the target face', () => {
+  const board = new BoardAdjustment(duration);
+  board.update(duration + adjustmentPause, true, true, false);
+  board.update(0.5, true, true, false);
+  const turned = board.time;
+  board.update(0.5, true, true, false, true);
+  assert.ok(board.time < turned);
+  board.update(duration, true, true, false, true);
+  board.update(duration + adjustmentPause, true, true, false, true);
+  assert.equal(board.time, duration);
+  assert.equal(board.lift, 0);
+  assert.equal(board.leg, undefined);
+  board.update(0.5, true, true, false);
+  assert.ok(board.time < duration);
+});
