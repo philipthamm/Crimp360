@@ -1,17 +1,9 @@
 import { MathUtils } from 'three';
 
 export const adjustmentPause = 0.65;
-
-export function adjustmentLift(elapsed, duration, unwinding) {
-  const { smoothstep } = MathUtils;
-  if (unwinding) {
-    return 0.044 * smoothstep(elapsed, 0, 0.42) *
-      (1 - smoothstep(elapsed, 0.42, duration - 0.25));
-  }
-  const crest = duration - 0.47;
-  return 0.038 * smoothstep(elapsed, 0.42, crest) *
-    (1 - smoothstep(elapsed, crest, duration + 0.48));
-}
+const raisedHeight = 0.05;
+const liftSeconds = 0.42;
+const lowerSeconds = 0.48;
 
 export class BoardAdjustment {
   constructor(duration) {
@@ -26,16 +18,19 @@ export class BoardAdjustment {
 
   start(target) {
     this.elapsed = 0;
-    if (target === this.time) {
+    const height = target === 0 ? 0 : raisedHeight;
+    if (target === this.time && this.lift === height) {
       this.leg = undefined;
       this.velocity = 0;
       return;
     }
     const distance = target - this.time;
-    const seconds = Math.max(0.30, Math.abs(distance));
+    const seconds = distance === 0 ? 0 : Math.max(0.30, Math.abs(distance));
     const slope = MathUtils.clamp(this.velocity * seconds,
       -3 * this.time, 3 * (this.duration - this.time));
-    this.leg = { from: this.time, target, distance, seconds, slope };
+    const startLift = this.lift;
+    const liftTime = target > 0 && startLift < raisedHeight ? liftSeconds : 0;
+    this.leg = { from: this.time, target, distance, seconds, slope, startLift, liftTime };
   }
 
   update(delta, deep, repeat, reduce) {
@@ -44,7 +39,7 @@ export class BoardAdjustment {
       this.time = target;
       this.target = target;
       this.repeat = false;
-      this.lift = 0;
+      this.lift = deep ? raisedHeight : 0;
       this.start(target);
       return;
     }
@@ -58,23 +53,25 @@ export class BoardAdjustment {
       this.target = target;
       this.repeat = repeat;
     }
-    if (!this.leg) {
-      this.lift = 0;
+    if (!this.leg) return;
+    const { from, target: end, distance, seconds, slope, startLift, liftTime } = this.leg;
+    this.elapsed += delta;
+    if (this.elapsed < liftTime) {
+      this.lift = MathUtils.lerp(startLift, raisedHeight, MathUtils.smoothstep(this.elapsed, 0, liftTime));
       return;
     }
-    const { from, target: end, distance, seconds, slope } = this.leg;
-    this.elapsed += delta;
-    const t = Math.min(1, this.elapsed / seconds);
+
+    // The animation clip changes cord length while the whole-assembly offset is fixed.
+    const rollTime = this.elapsed - liftTime;
+    const t = seconds === 0 ? 1 : Math.min(1, rollTime / seconds);
     const tail = 1 - t;
     // Keep the current clip position and velocity when a phase interrupts a turn.
     this.time = t === 1 ? end : from + distance * t * t * (3 - 2 * t) + slope * t * tail * tail;
-    this.velocity = (6 * distance * t * tail + slope * tail * (1 - 3 * t)) / seconds;
-    const settling = end === this.target || !repeat;
-    const linger = settling ? adjustmentPause : 0;
-    this.lift = adjustmentLift(t * this.duration + Math.max(0, this.elapsed - seconds),
-      this.duration, distance > 0);
-    if (t === 1 && this.elapsed >= seconds + linger) {
-      this.time = end;
+    this.velocity = seconds === 0 ? 0 : (6 * distance * t * tail + slope * tail * (1 - 3 * t)) / seconds;
+    const afterRoll = Math.max(0, rollTime - seconds);
+    this.lift = end > 0 ? raisedHeight : startLift * (1 - MathUtils.smoothstep(afterRoll, 0, lowerSeconds));
+    const linger = end === this.target || !repeat ? adjustmentPause : end === 0 ? lowerSeconds : 0;
+    if (t === 1 && afterRoll + 1e-9 >= linger) {
       this.start(repeat ? this.duration - end : end);
     }
   }

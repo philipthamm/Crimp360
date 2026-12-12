@@ -10,22 +10,29 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal class Cues {
+    private enum class Tone(val millis: Int, val pitch: Double, val notes: Int = 1) {
+        SHORT(500, 440.0), ZERO(1000, 554.37), MIDPOINT(110, 783.99, notes = 3)
+    }
+
     private val worker = HandlerThread("Workout audio").apply { start() }
     private val audio = Handler(worker.looper)
-    private var short: AudioTrack? = null
-    private var long: AudioTrack? = null
+    // Independent tracks allow the signals to overlap without cutting off a fading note.
+    private val tracks = mutableMapOf<Tone, AudioTrack>()
 
     fun prepare() {
         audio.post {
-            runCatching { track(3) }
-            runCatching { track(0) }
+            Tone.entries.forEach { runCatching { track(it) } }
         }
     }
 
-    fun play(seconds: Int) {
+    fun play(seconds: Int) = play(if (seconds == 0) Tone.ZERO else Tone.SHORT)
+
+    fun playMidpoint() = play(Tone.MIDPOINT)
+
+    private fun play(tone: Tone) {
         audio.post {
             runCatching {
-                val cue = track(seconds)
+                val cue = track(tone)
                 cue.stop()
                 cue.reloadStaticData()
                 cue.play()
@@ -35,38 +42,36 @@ internal class Cues {
 
     fun stop() {
         audio.removeCallbacksAndMessages(null)
-        audio.post { listOfNotNull(short, long).forEach { runCatching { it.stop() } } }
+        audio.post { tracks.values.forEach { runCatching { it.stop() } } }
     }
 
     fun release() {
         audio.removeCallbacksAndMessages(null)
         audio.post {
-            listOfNotNull(short, long).forEach(AudioTrack::release)
+            tracks.values.forEach(AudioTrack::release)
             worker.quitSafely()
         }
     }
 
-    // Separate tracks let the zero cue finish while the next phase plays a short cue.
-    private fun track(seconds: Int): AudioTrack =
-        if (seconds == 0) long ?: tone(1000, 523.25).also { long = it }
-        else short ?: tone(500, 659.25).also { short = it }
-
-    private fun tone(millis: Int, pitch: Double): AudioTrack {
+    private fun track(tone: Tone): AudioTrack = tracks.getOrPut(tone) {
         val sampleRate = 24000
-        val sampleCount = sampleRate * millis / 1000
-        val attackSamples = sampleRate * 35 / 1000
-        val samples = ShortArray(sampleCount) { i ->
-            val t = i.toDouble() / sampleRate
+        val noteSamples = sampleRate * tone.millis / 1000
+        val gapSamples = sampleRate * 45 / 1000
+        val attackSamples = sampleRate * minOf(55, tone.millis / 4) / 1000
+        val samples = ShortArray(noteSamples * tone.notes + gapSamples * (tone.notes - 1)) { sample ->
+            val i = sample % (noteSamples + gapSamples)
+            if (i >= noteSamples) return@ShortArray 0
             val envelope = if (i < attackSamples) {
                 (1 - cos(PI * i / attackSamples)) / 2
             } else {
-                val fade = (i - attackSamples).toDouble() / (sampleCount - 1 - attackSamples)
+                val fade = (i - attackSamples).toDouble() / (noteSamples - 1 - attackSamples)
                 (1 + cos(PI * fade)) / 2
             }
-            val wave = sin(2 * PI * pitch * t) + 0.16 * sin(4 * PI * pitch * t)
-            (wave * envelope * 7600).toInt().toShort()
+            val angle = 2 * PI * tone.pitch * i / sampleRate
+            val wave = sin(angle) + 0.26 * sin(2 * angle) + 0.12 * sin(3 * angle) + 0.04 * sin(4 * angle)
+            (wave * envelope * 6300).toInt().toShort()
         }
-        return AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
+        AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setSampleRate(sampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())

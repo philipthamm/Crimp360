@@ -156,6 +156,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         gravity = Gravity.CENTER
         addView(confirm, LinearLayout.LayoutParams(-2, -1))
     }
+    private val elapsedTime = totalTimeView(Gravity.START)
+    private val remainingTime = totalTimeView(Gravity.END)
     private val previous = host.iconButton(R.drawable.ic_previous, "Previous step") {
         control { workout.previous(host.now) }
     }
@@ -202,10 +204,21 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             }
         })
         addView(progress, LinearLayout.LayoutParams(-1, host.dp(12)))
-        addView(FrameLayout(host).apply {
-            addView(transport, FrameLayout.LayoutParams(-1, -1))
-            addView(setupActions, FrameLayout.LayoutParams(-1, -1))
+        addView(host.line().apply {
+            addView(elapsedTime, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(FrameLayout(host).apply {
+                addView(transport, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
+                addView(setupActions, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
+            }, LinearLayout.LayoutParams(-2, -1))
+            addView(remainingTime, LinearLayout.LayoutParams(0, -1, 1f))
         }, LinearLayout.LayoutParams(-1, host.dp(52)))
+    }
+
+    private fun totalTimeView(alignment: Int) = host.text("", 12f, MUTED).apply {
+        gravity = alignment or Gravity.CENTER_VERTICAL
+        isSingleLine = true
+        fontFeatureSettings = "tnum"
+        setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, TypedValue.COMPLEX_UNIT_SP)
     }
 
     fun portrait() = FrameLayout(host).apply {
@@ -242,7 +255,10 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         override fun run() {
             if (host.workout !== workout) return
             val now = host.now
-            workout.tick(now) { seconds -> if (host.settings.getBoolean("sound", true)) host.cue.play(seconds) }
+            val sound = host.settings.getBoolean("sound", true)
+            workout.tick(now,
+                cue = { if (sound) host.cue.play(it) },
+                midpoint = { if (sound) host.cue.playMidpoint() })
             if (workout.finished) {
                 host.finishWorkout(workout)
                 return
@@ -285,6 +301,12 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         val hanging = workout.isHolding && !workout.isPaused
         phase.setIfChanged(if (workout.isPaused) "Paused" else workout.displayedPhase)
         val time = clock(workout.remaining.secondsUp().toLong())
+        val elapsed = clock(workout.workoutElapsed / 1000)
+        val remaining = clock(workout.workoutRemaining.secondsUp().toLong())
+        elapsedTime.setIfChanged(elapsed)
+        elapsedTime.describeIfChanged("Elapsed workout time, $elapsed")
+        remainingTime.setIfChanged(remaining)
+        remainingTime.describeIfChanged("Remaining workout time, $remaining")
         val action = if (workout.isPaused) "Resume workout" else "Pause workout"
         timer.setIfChanged(time)
         countdown.describeIfChanged("$action, $time remaining")
@@ -294,7 +316,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             else -> MINT
         })
         position.visibility = if (adjustingBoard) View.VISIBLE else View.GONE
-        position.setIfChanged("Turn to ${exercise.grip.position.label.lowercase(Locale.ROOT)}")
+        position.setIfChanged(workout.boardInstruction)
         if (displayedExercise != exercise) {
             displayedExercise = exercise
             propertyPopup?.dismiss()

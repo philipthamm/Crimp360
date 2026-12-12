@@ -88,7 +88,9 @@ internal class BoardView(context: Context) : WebView(context) {
             .put("loopAdjustment", loopAdjustment).put("hanging", hanging).put("reducedMotion", reducedMotion)
         exercise?.takeIf { it.issue() == null }?.grip?.let { next.put("grip", gripPose(it)) }
         if (home) {
-            next.put("grips", JSONArray(Grip.entries.map { gripPose(it).put("deep", it.position == Position.DEEP) }))
+            next.put("grips", JSONArray(Grip.entries.map {
+                gripPose(it).put("deep", it.position == Position.DEEP).put("label", it.title)
+            }))
         }
         pose = next
         applyPose()
