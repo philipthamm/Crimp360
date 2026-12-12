@@ -16,7 +16,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 - Give the freely rotatable and zoomable 3D model as much of the screen as possible. Rotate the board in the overview for five seconds before easing into each close-up. Center each grip for four seconds while the board keeps turning gently. Label the grip with a callout anchored to its recess and fade it out as the camera pulls back. Shuffle the grips and show at least three different grips before repeating the same name and depth. Show the board adjustment before featuring a grip on the other face. Pause automatic motion during interaction and respect reduced motion.
 - Center the plan selector above a large Play button styled like the timer ring, with easy access to the last-used plan.
-- Place circular Plans and History icon buttons in the bottom-left and bottom-right corners. Match the white plan selector and navigation icons to the title. Keep Play green.
+- Place circular Plans and History icon buttons in the bottom-left and bottom-right corners. Match the white plan selector and navigation icons to the title. Use the warm gold UI accent for Play.
 - Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
 - Use **Crimp360** as the app name. Use the PT wordmark and gray carabiner for the launcher and splash screen.
 
@@ -24,7 +24,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 - Show natural wood grain and woven cord fibers in close-ups. Use warm and cool spotlights with soft fill to reveal the surface as the model rotates.
 - Highlight the selected recesses in gold during setup and rest. Pulse them red during an active hang and use steady red with reduced motion. Both sides share the selected pocket type or depth, finger combination, and grip technique.
-- Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Offer only verified depths that exist on the physical board.
+- Clearly identify the grips on the physical board and group them into symmetrical pairs by pocket type or depth. Define suitable contact points, board positions, and camera angles for each pair. Treat each pocket inset as part of its parent pocket for selection and previews. Update old plans to the matching pocket and preserve the original grip in recorded workouts.
 - Support both board positions in the model where they affect the available grips. Demonstrate the required board adjustment during a ten-second setup countdown, with an option to confirm immediately. For changes between exercises, show the required position and repeat the board adjustment animation during the next exercise's countdown. In setup and warm-up, preview the highlighted grip with the Dashboard camerawork and a two-second callout. Wait ten seconds after returning before the next preview, letting any ongoing board adjustment finish first.
 - Frame the wooden board nearly full width above the timer in portrait workouts, keeping it and the selected recesses visible even if the upper cord is cropped.
 - Raise the assembly before unwinding to the short edges and lower it after winding to the deep edges. During the flip, keep the upper suspension point fixed as the board descends and the cord lengthens, or as the board rises and the cord shortens. Keep the exposed length during assembly shifts. Allow the suspension point to leave the frame in any view. Ease through reversals and interruptions from the current pose. Move the model farther from side to side during workouts and show the cord pull taut during hangs and relax at rest. Fade the gold highlight between grips.
@@ -33,7 +33,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Training Plan Editor
 
-- List existing training plans and let users create, name, duplicate, edit, and delete them.
+- List existing training plans and let users create, name, duplicate, edit, and delete them. Put Import and New plan icons in the toolbar. Open the editor from the plan row or from Edit in the pencil button's actions menu.
 - A plan consists of an ordered list of exercises. Let users insert, move, duplicate, and delete exercises.
 - Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in kg (0 means body weight, with optional negative values for assistance), optional warm-up, hang duration, rest duration, repetitions, sets, and rest between sets. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
 - Let users select the pocket type or depth once, either on the 3D model or from a compact selector. Let users select the finger combination and grip technique once as well. Highlight the matching grips and show changes immediately on the model.
@@ -47,7 +47,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Show the current phase and remaining time directly below the visible board, with the time and phase progress in a large tappable ring. Name the required position above the ring during initial board setup. Show sets, repetitions and completed hangs in smaller rings. Use small, muted elapsed and remaining workout times beside the playback controls. Include setup, warm-ups, rests, hangs and timed transitions. Place the values below the edge, finger, technique and load icons, with full values available on tap.
 - Use a red timer ring for active hangs and mint green for rest and pause.
 - During rest, show the next grip and any required board adjustment.
-- Play full, gently fading 500 ms cues at three, two and one seconds and a higher one-second cue at zero. Play three short, bright tones at the midpoint when the final countdown is more than one second away or the timer has no final countdown cues. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Run cue playback independently of the timer. Exclude the zero hold and initial board setup from the recorded training time. Let users mute the tones. Vibration is optional.
+- Play full, gently fading 500 ms cues at three, two and one seconds and a higher one-second cue at zero. Give the countdown priority over the midpoint cue, including at the start of short intervals. Play three short, bright tones at the midpoint when the final countdown is more than one second away or the timer has no final countdown cues. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Run cue playback independently of the timer. Exclude the zero hold and initial board setup from the recorded training time. Let users mute the tones. Vibration is optional.
 - Support pause and resume, previous and next step, and skipping. Place a circular Stop button at the top left with a burgundy square with softly rounded corners. End the workout on one tap. Keep the timer, 3D view, and progress consistent across navigation actions.
 - Keep the display on during a workout. If Android interrupts an active hang, prevent it from resuming unnoticed and show a clear state when the user returns.
 - Show a two-second celebration when the plan reaches its end, including when users skip steps. Use static confetti with reduced motion and open the summary automatically. After an early end, save the workout as interrupted and return to the home screen. Count only successfully completed intervals as complete, excluding aborted and skipped intervals.
@@ -72,7 +72,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ## Design
 
-Use the NetworkCheck palette and keep the 3D view prominent. Keep the branding restrained. Use a neutral background, subdued colors, clear typography, and discreet overlaid controls. During workouts, show a large timer and make key controls easy to reach. Support phones and tablets in portrait and landscape. Avoid dashboards or animations that distract from the grip position.
+Use the NetworkCheck dark surfaces with warm gold for UI accents and keep the 3D view prominent. Keep the branding restrained. Use a neutral background, subdued colors, clear typography, and discreet overlaid controls. During workouts, show a large timer and make key controls easy to reach. Support phones and tablets in portrait and landscape. Avoid dashboards or animations that distract from the grip position.
 
 ### Mandatory UI Rules for Visual Simplicity
 

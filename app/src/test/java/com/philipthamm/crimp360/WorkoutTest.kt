@@ -219,7 +219,7 @@ class WorkoutTest {
 
     @Test
     fun midpointYieldsToTheFinalCountdownWithinOneSecond() {
-        for (duration in listOf(5, 6, 8, 9, 10)) {
+        for (duration in 3..10) {
             val workout = Workout(plan.copy(exercises = listOf(exercise.copy(warmUp = duration))), 1, 0)
             workout.confirmBoard(0)
             val countdown = mutableListOf<Int>()
@@ -231,6 +231,30 @@ class WorkoutTest {
             assertEquals("Duration $duration",
                 if (duration > 8) listOf(duration * 500L) else emptyList<Long>(), midpoints)
         }
+    }
+
+    @Test
+    fun shortIntervalsCueTheirFirstSecondAsSoonAsTheyStart() {
+        val short = exercise.copy(warmUp = 3, hang = 3, rest = 2, repetitions = 2, sets = 1)
+        val workout = Workout(plan.copy(exercises = listOf(short)), 1, 0)
+        val cues = mutableListOf<Int>()
+        val midpoint = { fail("Midpoint shares the final countdown soon after the interval begins") }
+        workout.confirmBoard(0)
+        workout.playCountdown(cues::add)
+        assertEquals(listOf(3), cues)
+
+        for (now in 1000L..3000L step 1000L) workout.tick(now, cues::add, midpoint)
+        assertEquals(listOf(3, 2, 1, 0), cues)
+        workout.tick(3500, cues::add, midpoint)
+        assertEquals(Phase.HOLD, workout.current.phase)
+        assertEquals(3, cues.last())
+        for (now in 4500L..6500L step 1000L) workout.tick(now, cues::add, midpoint)
+        workout.tick(7000, cues::add, midpoint)
+        assertEquals(Phase.REST, workout.current.phase)
+        assertEquals(listOf(3, 2, 1, 0, 3, 2, 1, 0, 2), cues)
+        workout.tick(8000, cues::add, midpoint)
+        workout.tick(9000, cues::add, midpoint)
+        assertEquals(listOf(2, 1, 0), cues.takeLast(3))
     }
 
     @Test

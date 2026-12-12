@@ -166,7 +166,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private val skip = host.iconButton(R.drawable.ic_skip, "Skip hang") { control { workout.skipHang(host.now) } }
     private val progress = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 100
-        progressTintList = ColorStateList.valueOf(MINT)
+        progressTintList = ColorStateList.valueOf(GOLD)
     }
     private val transport = host.line().apply {
         gravity = Gravity.CENTER
@@ -370,6 +370,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             if (!host.checkpoint(workout)) {
                 workout.pause(host.now, interrupted = true)
                 host.toast("Workout paused because progress could not be saved.")
+            } else if (host.settings.getBoolean("sound", true)) {
+                workout.playCountdown(host.cue::play)
             }
             lastCheckpoint = host.now
             paint()
@@ -423,7 +425,7 @@ internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PAN
         style = Paint.Style.STROKE
         strokeWidth = context.dp(stroke).toFloat()
     }
-    private val arc = Paint(track).apply { color = MINT; strokeCap = Paint.Cap.ROUND }
+    private val arc = Paint(track).apply { color = GOLD; strokeCap = Paint.Cap.ROUND }
     private val bounds = RectF()
 
     private var progress = 0f
@@ -456,7 +458,7 @@ internal fun MainActivity.showSummary(session: Session) {
     render(Screen.SUMMARY, "Workout complete", ::showHome) {
         scrollBody {
             addView(text(session.plan.name, 22f, PAPER, true).apply { padding(0, 10) })
-            addView(text("${session.completed}/${session.plan.exercises.sumOf { it.holdCount }} hangs", 28f, MINT, true))
+            addView(text("${session.completed}/${session.plan.exercises.sumOf { it.holdCount }} hangs", 28f, GOLD, true))
             addView(text("${session.skipped} skipped · ${clock(session.elapsed / 1000)} training", 16f, MUTED).apply { padding(0, 10) })
             addView(button("View workout", action = { showDetails(session) }))
             addView(button("Done", primary = true, action = ::showHome))

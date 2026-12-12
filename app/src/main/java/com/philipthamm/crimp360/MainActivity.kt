@@ -224,7 +224,7 @@ class MainActivity : Activity() {
                     })
                     val diameter = (resources.configuration.screenHeightDp / 4).coerceIn(64, 148)
                     addView(FrameLayout(this@MainActivity).apply {
-                        addView(ProgressRing(this@MainActivity, 6).apply { update(1f, MINT) },
+                        addView(ProgressRing(this@MainActivity, 6).apply { update(1f, GOLD) },
                             FrameLayout.LayoutParams(-1, -1))
                         addView(iconButton(R.drawable.ic_play, "Start ${selected.name}") { start(selected) }.apply {
                             background = ripple(Color.TRANSPARENT, diameter / 2)
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
     private fun settingsRow(icon: Int, item: View) = line().apply {
         addView(ImageView(this@MainActivity).apply {
             setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(MINT)
+            imageTintList = ColorStateList.valueOf(GOLD)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(24), dp(24)))
         addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
@@ -354,10 +354,10 @@ class MainActivity : Activity() {
             textSize = 16f
             minHeight = dp(if (primary) 52 else 48)
             val disabled = intArrayOf(-android.R.attr.state_enabled)
-            setTextColor(ColorStateList(arrayOf(disabled, intArrayOf()), intArrayOf(MUTED, if (primary) BG else MINT)))
+            setTextColor(ColorStateList(arrayOf(disabled, intArrayOf()), intArrayOf(MUTED, if (primary) BG else GOLD)))
             background = android.graphics.drawable.StateListDrawable().apply {
                 addState(disabled, panel(PANEL, if (primary) 24 else 16))
-                addState(intArrayOf(), if (primary) ripple(MINT, 24) else ripple(PANEL, 16))
+                addState(intArrayOf(), if (primary) ripple(GOLD, 24) else ripple(PANEL, 16))
             }
             setOnClickListener { action() }
         }

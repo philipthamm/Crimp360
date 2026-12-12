@@ -16,7 +16,7 @@ internal class Cues {
 
     private val worker = HandlerThread("Workout audio").apply { start() }
     private val audio = Handler(worker.looper)
-    // Independent tracks allow the signals to overlap without cutting off a fading note.
+    // Keep the zero cue's fade independent of the next interval's countdown.
     private val tracks = mutableMapOf<Tone, AudioTrack>()
 
     fun prepare() {
@@ -31,6 +31,7 @@ internal class Cues {
 
     private fun play(tone: Tone) {
         audio.post {
+            if (tone != Tone.MIDPOINT) tracks[Tone.MIDPOINT]?.let { runCatching { it.stop() } }
             runCatching {
                 val cue = track(tone)
                 cue.stop()

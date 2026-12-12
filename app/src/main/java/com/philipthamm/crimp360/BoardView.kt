@@ -92,7 +92,7 @@ internal class BoardView(context: Context) : WebView(context) {
             .put("previewPhase", previewPhase)
         exercise?.takeIf { it.issue() == null }?.grip?.let { next.put("grip", gripPose(it)) }
         if (home) {
-            next.put("grips", JSONArray(Grip.entries.map {
+            next.put("grips", JSONArray(Grip.selectable.map {
                 gripPose(it).put("deep", it.position == Position.DEEP)
             }))
         }
@@ -101,7 +101,7 @@ internal class BoardView(context: Context) : WebView(context) {
     }
 
     private fun gripPose(grip: Grip) = JSONObject()
-        .put("x", grip.xMillimeters / 1000.0).put("inset", grip.inset).put("label", grip.title)
+        .put("x", grip.xMillimeters / 1000.0).put("label", grip.title)
 
     fun setActive(active: Boolean) {
         if (this.active == active) return
