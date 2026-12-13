@@ -4,36 +4,39 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkoutTest {
-    private val exercise = Exercise(hang = 4, rest = 2, repetitions = 2, sets = 1)
+    private val exercise = Exercise(hang = 4, rest = 2, repetitions = 2, sets = 1, warmUp = 5)
     private val plan = Plan(name = "Intervals", exercises = listOf(exercise))
 
     @Test
-    fun initialBoardCountdownAdvancesAutomaticallyWithoutAddingTrainingTime() {
-        val workout = Workout(plan, 1, 0)
-        assertEquals(10000L, workout.remaining)
-        workout.tick(9999)
+    fun initialBoardCountdownUsesTwentySecondsWhenThePlanHasNoWarmUp() {
+        val fallback = plan.copy(exercises = listOf(exercise.copy(warmUp = 0)))
+        val workout = Workout(fallback, 1, 0)
+        assertEquals(30L, fallback.duration)
+        assertEquals(32000L, workout.workoutRemaining)
+        assertEquals(20000L, workout.remaining)
+        workout.tick(19999)
         assertTrue(workout.needsBoard)
-        assertEquals(Phase.CHANGE, workout.current.phase)
+        assertEquals("Flip to short edges", workout.displayedPhase)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
         assertEquals(1L, workout.remaining)
-        assertEquals(0L, workout.snapshot().elapsed)
-        workout.tick(10000)
+        assertEquals(19999L, workout.snapshot().elapsed)
+        workout.tick(20000)
+        workout.tick(20500)
         assertFalse(workout.needsBoard)
-        assertEquals(Phase.PREPARE, workout.current.phase)
-        assertEquals(5000L, workout.remaining)
-        assertEquals(0L, workout.snapshot().elapsed)
+        assertEquals(Phase.HOLD, workout.current.phase)
+        assertEquals(11500L, workout.workoutRemaining)
+        assertEquals(20000L, workout.snapshot().elapsed)
     }
 
     @Test
-    fun confirmingDuringTheFirstWarmUpKeepsItsTimeAndProgress() {
+    fun configuredBoardCountdownCountsOnceAndCanBeRevisited() {
         val workout = Workout(plan.copy(exercises = listOf(exercise.copy(warmUp = 12))), 1, 0)
         assertTrue(workout.needsBoard)
         assertEquals(Phase.WARM_UP, workout.current.phase)
         assertEquals(12000L, workout.remaining)
         assertEquals(24000L, workout.workoutRemaining)
         workout.tick(2250)
-        workout.confirmBoard(2250)
-        assertFalse(workout.needsBoard)
-        assertEquals("Warm-up", workout.displayedPhase)
+        assertTrue(workout.needsBoard)
         assertEquals(9750L, workout.remaining)
         assertEquals(21750L, workout.workoutRemaining)
         assertEquals(2250L, workout.snapshot().elapsed)
@@ -66,19 +69,18 @@ class WorkoutTest {
     }
 
     @Test
-    fun confirmingBoardAdvancesImmediatelyAndCompletesBothRepetitions() {
-        val workout = Workout(plan, 1, 0)
-        workout.confirmBoard(1000)
-        assertEquals(Phase.PREPARE, workout.current.phase)
+    fun completingPreparationLeadsToBothRepetitions() {
+        val workout = Workout(plan, 1, 1000)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
         assertEquals(0f, workout.phaseProgress, 0f)
         workout.tick(3500)
         assertEquals(0.5f, workout.phaseProgress, 0f)
         workout.tick(6000)
-        assertEquals(Phase.PREPARE, workout.current.phase)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
         assertEquals(0L, workout.remaining)
         assertEquals(1f, workout.phaseProgress, 0f)
         workout.tick(6499)
-        assertEquals(Phase.PREPARE, workout.current.phase)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
         workout.tick(6500)
         assertEquals(Phase.HOLD, workout.current.phase)
         workout.tick(10500)
@@ -99,7 +101,6 @@ class WorkoutTest {
     @Test
     fun interruptionsPauseAnActiveHangAndResetItsTime() {
         val workout = Workout(plan, 1, 0)
-        workout.confirmBoard(0)
         workout.tick(5000)
         workout.tick(5500)
         workout.tick(7300)
@@ -122,12 +123,12 @@ class WorkoutTest {
     @Test
     fun pauseSkipAndBackKeepStepAndResultInSync() {
         val workout = Workout(plan, 1, 0)
-        workout.confirmBoard(0)
         workout.next(1000)
-        workout.tick(6000)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
+        workout.tick(5000)
+        workout.tick(5500)
         workout.tick(6500)
-        workout.tick(7500)
-        workout.pause(7500)
+        workout.pause(6500)
         assertEquals(3000L, workout.remaining)
         workout.tick(10000)
         assertEquals(3000L, workout.remaining)
@@ -149,12 +150,11 @@ class WorkoutTest {
 
     @Test
     fun customWarmUpsAndDefaultCountdownAllowBoardChangesInBothDirections() {
-        val short = exercise.copy(repetitions = 1)
+        val short = exercise.copy(repetitions = 1, warmUp = 0)
         val deep = short.copy(grip = Grip.OUTER_30, warmUp = 7)
         val varied = plan.copy(exercises = listOf(short.copy(warmUp = 3), deep, short))
         assertEquals(27L, varied.duration)
         val workout = Workout(varied, 1, 0)
-        workout.confirmBoard(0)
         assertEquals(Phase.WARM_UP, workout.current.phase)
         assertEquals(3000L, workout.remaining)
         assertFalse(workout.adjustingBoard)
@@ -188,7 +188,6 @@ class WorkoutTest {
         val short = exercise.copy(repetitions = 1)
         val deep = short.copy(grip = Grip.OUTER_30)
         val workout = Workout(plan.copy(exercises = listOf(short, deep)), 1, 0)
-        workout.confirmBoard(0)
         listOf(5000L, 5500L, 9500L, 10000L, 15000L, 15500L).forEach { workout.tick(it) }
         assertFalse(workout.adjustingBoard)
         workout.previous(17500)
@@ -209,14 +208,13 @@ class WorkoutTest {
     @Test
     fun countdownCuesPlayAtThreeTwoOneAndZero() {
         val workout = Workout(plan, 1, 0)
-        workout.confirmBoard(0)
         val cues = mutableListOf<Int>()
         (1..5).forEach { workout.tick(it * 1000L, cues::add) }
         assertEquals(listOf(3, 2, 1, 0), cues)
         cues.clear()
         workout.tick(5499, cues::add)
         assertTrue(cues.isEmpty())
-        assertEquals(Phase.PREPARE, workout.current.phase)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
         workout.tick(5500, cues::add)
         assertEquals(Phase.HOLD, workout.current.phase)
         assertEquals(5000L, workout.snapshot().elapsed)
@@ -276,7 +274,6 @@ class WorkoutTest {
         val workout = Workout(plan.copy(exercises = listOf(short)), 1, 0)
         val cues = mutableListOf<Int>()
         val midpoint = { fail("Midpoint shares the final countdown soon after the interval begins") }
-        workout.confirmBoard(0)
         workout.playCountdown(cues::add)
         assertEquals(listOf(3), cues)
 
@@ -297,22 +294,21 @@ class WorkoutTest {
     @Test
     fun workoutTotalsIncludeSetupAndZeroAndRecalculateAfterSkipping() {
         val workout = Workout(plan, 1, 0)
-        assertEquals(27000L, workout.workoutRemaining)
-        workout.tick(2500)
-        workout.confirmBoard(3000)
-        assertEquals(3000L, workout.workoutElapsed)
         assertEquals(17000L, workout.workoutRemaining)
-        workout.tick(8000)
-        workout.tick(8250)
-        assertEquals(8250L, workout.workoutElapsed)
+        workout.tick(2500)
+        assertEquals(2500L, workout.workoutElapsed)
+        assertEquals(14500L, workout.workoutRemaining)
+        workout.tick(5000)
+        workout.tick(5250)
+        assertEquals(5250L, workout.workoutElapsed)
         assertEquals(11750L, workout.workoutRemaining)
-        workout.tick(9000)
-        workout.pause(9500)
+        workout.tick(5500)
+        workout.pause(6000)
         workout.tick(12000)
-        assertEquals(9000L, workout.workoutElapsed)
+        assertEquals(6000L, workout.workoutElapsed)
         assertEquals(11000L, workout.workoutRemaining)
         workout.skipHang(12000)
-        assertEquals(9000L, workout.workoutElapsed)
+        assertEquals(6000L, workout.workoutElapsed)
         assertEquals(7000L, workout.workoutRemaining)
         assertEquals(5500L, workout.snapshot().elapsed)
     }
@@ -320,10 +316,11 @@ class WorkoutTest {
     @Test
     fun skippingLastHangFinishesThePlanAndKeepsSkippedResults() {
         val workout = Workout(plan, 1, 0)
-        workout.confirmBoard(0)
-        workout.skipHang(1000)
+        workout.tick(5000)
+        workout.tick(5500)
+        workout.skipHang(6500)
         assertFalse(workout.finished)
-        workout.skipHang(2000)
+        workout.skipHang(7500)
         assertTrue(workout.finished)
         assertTrue(workout.snapshot().finished)
         assertEquals(2, workout.snapshot().skipped)

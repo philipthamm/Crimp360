@@ -24,6 +24,11 @@ internal enum class Grip(
 
     val title get() = "$label · $depth mm"
     val choice get() = "$title · ${position.label}"
+    val defaultPocketFingers get() = when (this) {
+        POCKET_25_SHORT -> Digit.MIDDLE.bit or Digit.RING.bit
+        POCKET_25_DEEP -> Digit.INDEX.bit or Digit.MIDDLE.bit
+        else -> null
+    }
     val trainingGrip get() = when (this) {
         INSET_30_SHORT -> POCKET_25_SHORT
         INSET_30_DEEP -> POCKET_25_DEEP
@@ -46,10 +51,17 @@ internal enum class Digit(val label: String) {
 
 internal const val ALL_FINGERS = 15
 internal const val PREP_SECONDS = 5
+private const val INITIAL_PREP_SECONDS = 20
 internal const val MAX_PLAN_SECONDS = 4 * 60 * 60L
 internal const val MAX_EXERCISES = 64
 internal const val MAX_STEPS = 16000
 internal const val MAX_NAME = 80
+
+internal const val MAX_WEIGHT_KG = 200
+internal val HANG_RANGE = 1..600
+internal val PREPARATION_REST_RANGE = 0..1800
+internal val REPETITION_RANGE = 1..50
+internal val SET_RANGE = 1..20
 
 internal fun gripsAllow(grip: Grip, fingers: Int, technique: Technique): Boolean {
     if (fingers !in 1..31) return false
@@ -84,17 +96,21 @@ internal data class Exercise(
     val setRest: Int = 60,
     val warmUp: Int = 0,
 ) {
-    val preparationSeconds get() = if (warmUp == 0) PREP_SECONDS else warmUp
+    fun preparationSeconds(first: Boolean) = when {
+        warmUp > 0 -> warmUp
+        first -> INITIAL_PREP_SECONDS
+        else -> PREP_SECONDS
+    }
     val duration get() = (hang.toLong() * repetitions + rest.toLong() * (repetitions - 1)) * sets +
         setRest.toLong() * (sets - 1)
     val holdCount get() = sets * repetitions
     fun issue(): String? = when {
         !gripsAllow(grip, fingers, technique) -> "Choose a finger combination that fits this grip and technique."
-        !weight.isFinite() || abs(weight) > 200.0 -> "Enter a weight from −200 to 200 kg."
-        hang !in 1..600 -> "Enter a hang time from 1 to 600 seconds."
-        warmUp !in 0..1800 -> "Enter a warm-up time from 0 to 1800 seconds."
-        rest !in 0..1800 || setRest !in 0..1800 -> "Enter rest times from 0 to 1800 seconds."
-        repetitions !in 1..50 || sets !in 1..20 -> "Enter 1–50 repetitions and 1–20 sets."
+        !weight.isFinite() || abs(weight) > MAX_WEIGHT_KG -> "Enter a weight from −200 to 200 kg."
+        hang !in HANG_RANGE -> "Enter a hang time from 1 to 600 seconds."
+        warmUp !in PREPARATION_REST_RANGE -> "Enter a warm-up time from 0 to 1800 seconds."
+        rest !in PREPARATION_REST_RANGE || setRest !in PREPARATION_REST_RANGE -> "Enter rest times from 0 to 1800 seconds."
+        repetitions !in REPETITION_RANGE || sets !in SET_RANGE -> "Enter 1–50 repetitions and 1–20 sets."
         else -> null
     }
 }
@@ -102,12 +118,16 @@ internal data class Exercise(
 internal fun newId() = UUID.randomUUID().toString()
 
 internal data class Plan(val id: String = newId(), val name: String, val exercises: List<Exercise>) {
-    val duration get() = exercises.sumOf { it.duration + it.preparationSeconds }
-    fun issue(): String? = when {
+    val duration get() = exercises.foldIndexed(0L) { index, total, exercise ->
+        total + exercise.duration + exercise.preparationSeconds(first = index == 0)
+    }
+
+    fun issue(allowLegacyDuration: Boolean = false): String? = when {
         name.isBlank() || name.length > MAX_NAME -> "Enter a plan name of up to $MAX_NAME characters."
         exercises.isEmpty() || exercises.size > MAX_EXERCISES -> "A plan needs 1–$MAX_EXERCISES exercises."
         exercises.any { it.issue() != null } -> exercises.firstNotNullOf { it.issue() }
-        duration > MAX_PLAN_SECONDS -> "A plan can last up to four hours."
+        duration > MAX_PLAN_SECONDS && (!allowLegacyDuration || exercises.first().warmUp != 0 ||
+            duration - INITIAL_PREP_SECONDS + PREP_SECONDS > MAX_PLAN_SECONDS) -> "A plan can last up to four hours."
         else -> null
     }
     fun duplicate() = copy(id = newId(), name = "${name.take(MAX_NAME - 5)} copy")
@@ -229,7 +249,7 @@ internal object TrainingJson {
 
     private fun plan(json: JSONObject, keepRecordedGrips: Boolean = false): Plan {
         val plan = Plan(json.id("id"), json.string("name"), json.list("exercises", MAX_EXERCISES, ::exercise))
-        require(plan.issue() == null)
+        require(plan.issue(allowLegacyDuration = true) == null)
         if (keepRecordedGrips || plan.exercises.none { it.grip.inset }) return plan
         return plan.copy(exercises = plan.exercises.map { it.copy(grip = it.grip.trainingGrip) })
     }

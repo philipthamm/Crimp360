@@ -199,13 +199,13 @@ private fun MainActivity.showExercise(index: Int) {
             isChecked = initial.fingers and digit.bit != 0
         }
     }
-    val weight = number(initial.weight.toString(), signedDecimal = true)
-    val warmUp = number(initial.warmUp.toString())
-    val hang = number(initial.hang.toString())
-    val rest = number(initial.rest.toString())
-    val reps = number(initial.repetitions.toString())
-    val sets = number(initial.sets.toString())
-    val setRest = number(initial.setRest.toString())
+    val weight = ExerciseNumberField(this, "Added weight (kg)", initial.weight, ::showWeightPicker)
+    val warmUp = integerField("Warm-up (seconds)", initial.warmUp, PREPARATION_REST_RANGE)
+    val hang = integerField("Hang (seconds)", initial.hang, HANG_RANGE)
+    val rest = integerField("Rest (seconds)", initial.rest, PREPARATION_REST_RANGE)
+    val reps = integerField("Repetitions", initial.repetitions, REPETITION_RANGE)
+    val sets = integerField("Sets", initial.sets, SET_RANGE)
+    val setRest = integerField("Set rest (seconds)", initial.setRest, PREPARATION_REST_RANGE)
     val error = text("", 14f, RED)
     val fields = column().apply {
         padding(20, 6)
@@ -215,17 +215,17 @@ private fun MainActivity.showExercise(index: Int) {
         fingers.chunked(2).forEach { group ->
             addView(line().apply { group.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) } })
         }
-        labeled("Added weight (kg)", weight)
-        labeled("Warm-up (seconds)", warmUp)
+        labeled(weight.label, weight.button)
+        labeled(warmUp.label, warmUp.button)
         addView(line().apply {
-            addView(column().apply { labeled("Hang (seconds)", hang) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(column().apply { labeled("Rest (seconds)", rest) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(column().apply { labeled(hang.label, hang.button) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(column().apply { labeled(rest.label, rest.button) }, LinearLayout.LayoutParams(0, -2, 1f))
         })
         addView(line().apply {
-            addView(column().apply { labeled("Repetitions", reps) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(column().apply { labeled("Sets", sets) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(column().apply { labeled(reps.label, reps.button) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(column().apply { labeled(sets.label, sets.button) }, LinearLayout.LayoutParams(0, -2, 1f))
         })
-        labeled("Set rest (seconds)", setRest)
+        labeled(setRest.label, setRest.button)
         addView(error)
     }
     fun selection() = initial.copy(grip = grips[grip.selectedItemPosition],
@@ -238,10 +238,8 @@ private fun MainActivity.showExercise(index: Int) {
     }
     fun apply() {
         val edited = selection().copy(
-            weight = weight.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN,
-            warmUp = if (warmUp.text.isBlank()) 0 else warmUp.integer(),
-            hang = hang.integer(), rest = rest.integer(), repetitions = reps.integer(),
-            sets = sets.integer(), setRest = setRest.integer(),
+            weight = weight.value, warmUp = warmUp.value, hang = hang.value, rest = rest.value,
+            repetitions = reps.value, sets = sets.value, setRest = setRest.value,
         )
         val issue = edited.issue()
         if (issue != null) {
@@ -254,7 +252,7 @@ private fun MainActivity.showExercise(index: Int) {
         showEditor()
     }
     render(Screen.EXERCISE, "Exercise", ::showEditor, useBoard = true, actions = {
-        addView(button("Apply", action = ::apply))
+        addView(iconButton(R.drawable.ic_check, "Apply exercise", ::apply))
     }) {
         val form = ScrollView(this@showExercise).apply { addView(fields) }
         if (wide) {
@@ -267,9 +265,16 @@ private fun MainActivity.showExercise(index: Int) {
             addView(form, LinearLayout.LayoutParams(-1, 0, 1.2f))
         }
     }
+    var selectedGrip = grip.selectedItemPosition
     val watcher = object : android.widget.AdapterView.OnItemSelectedListener {
         override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+            if (parent === grip && position != selectedGrip) {
+                selectedGrip = position
+                grips[position].defaultPocketFingers?.let { mask ->
+                    Digit.entries.forEach { fingers[it.ordinal].isChecked = mask and it.bit != 0 }
+                }
+            }
             if (grip.selectedItemPosition >= 0 && technique.selectedItemPosition >= 0) preview()
         }
     }
@@ -286,20 +291,10 @@ private fun MainActivity.choice(items: List<String>, index: Int, label: String) 
     minimumHeight = dp(46)
 }
 
-private fun MainActivity.number(current: String, signedDecimal: Boolean = false) =
-    EditText(this).apply {
-        inputType = InputType.TYPE_CLASS_NUMBER or
-            (if (signedDecimal) InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL else 0)
-        filters = arrayOf(InputFilter.LengthFilter(12))
-        setText(current)
-        setSingleLine()
-    }
-
 private fun LinearLayout.labeled(label: String, field: View) {
     if (field.id == View.NO_ID) field.id = View.generateViewId()
     addView(context.text(label, 13f, MUTED).apply { labelFor = field.id })
     addView(field, LinearLayout.LayoutParams(-1, -2))
 }
 
-private fun EditText.integer(): Int = text.toString().toIntOrNull() ?: -1
 internal fun clock(seconds: Long): String = String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
