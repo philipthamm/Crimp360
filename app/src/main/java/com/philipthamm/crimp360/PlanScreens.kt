@@ -13,6 +13,7 @@ import android.widget.Spinner
 import android.text.TextWatcher
 import android.text.Editable
 import java.util.Locale
+import kotlin.math.roundToInt
 
 internal fun MainActivity.showPlans() {
     render(Screen.PLANS, "Plans", ::showHome, actions = {
@@ -199,13 +200,17 @@ private fun MainActivity.showExercise(index: Int) {
             isChecked = initial.fingers and digit.bit != 0
         }
     }
-    val weight = ExerciseNumberField(this, "Added weight (kg)", initial.weight, ::showWeightPicker)
-    val warmUp = integerField("Warm-up (seconds)", initial.warmUp, PREPARATION_REST_RANGE)
-    val hang = integerField("Hang (seconds)", initial.hang, HANG_RANGE)
-    val rest = integerField("Rest (seconds)", initial.rest, PREPARATION_REST_RANGE)
-    val reps = integerField("Repetitions", initial.repetitions, REPETITION_RANGE)
-    val sets = integerField("Sets", initial.sets, SET_RANGE)
-    val setRest = integerField("Set rest (seconds)", initial.setRest, PREPARATION_REST_RANGE)
+    val weightField = ExerciseNumberField(this, "Added weight (kg)", initial.weight.roundToInt(),
+        -MAX_WEIGHT_KG..MAX_WEIGHT_KG)
+    // Preserve the saved value until the weight wheel is adjusted.
+    var weight = initial.weight
+    weightField.onChange { weight = it.toDouble() }
+    val warmUp = ExerciseNumberField(this, "Warm-up (seconds)", initial.warmUp, PREPARATION_REST_RANGE)
+    val hang = ExerciseNumberField(this, "Hang (seconds)", initial.hang, HANG_RANGE)
+    val rest = ExerciseNumberField(this, "Rest (seconds)", initial.rest, PREPARATION_REST_RANGE)
+    val reps = ExerciseNumberField(this, "Repetitions", initial.repetitions, REPETITION_RANGE)
+    val sets = ExerciseNumberField(this, "Sets", initial.sets, SET_RANGE)
+    val setRest = ExerciseNumberField(this, "Set rest (seconds)", initial.setRest, PREPARATION_REST_RANGE)
     val error = text("", 14f, RED)
     val fields = column().apply {
         padding(20, 6)
@@ -215,17 +220,10 @@ private fun MainActivity.showExercise(index: Int) {
         fingers.chunked(2).forEach { group ->
             addView(line().apply { group.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) } })
         }
-        labeled(weight.label, weight.button)
-        labeled(warmUp.label, warmUp.button)
-        addView(line().apply {
-            addView(column().apply { labeled(hang.label, hang.button) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(column().apply { labeled(rest.label, rest.button) }, LinearLayout.LayoutParams(0, -2, 1f))
-        })
-        addView(line().apply {
-            addView(column().apply { labeled(reps.label, reps.button) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(column().apply { labeled(sets.label, sets.button) }, LinearLayout.LayoutParams(0, -2, 1f))
-        })
-        labeled(setRest.label, setRest.button)
+        addNumberRow(weightField, warmUp)
+        addNumberRow(hang, rest)
+        addNumberRow(reps, sets)
+        addNumberRow(setRest)
         addView(error)
     }
     fun selection() = initial.copy(grip = grips[grip.selectedItemPosition],
@@ -238,7 +236,7 @@ private fun MainActivity.showExercise(index: Int) {
     }
     fun apply() {
         val edited = selection().copy(
-            weight = weight.value, warmUp = warmUp.value, hang = hang.value, rest = rest.value,
+            weight = weight, warmUp = warmUp.value, hang = hang.value, rest = rest.value,
             repetitions = reps.value, sets = sets.value, setRest = setRest.value,
         )
         val issue = edited.issue()
@@ -289,6 +287,14 @@ private fun MainActivity.choice(items: List<String>, index: Int, label: String) 
     setSelection(index)
     contentDescription = label
     minimumHeight = dp(46)
+}
+
+private fun LinearLayout.addNumberRow(vararg fields: ExerciseNumberField) {
+    addView(context.line().apply {
+        gravity = android.view.Gravity.TOP
+        padding(0, 6)
+        fields.forEach { addView(it.view, LinearLayout.LayoutParams(0, -2, 1f)) }
+    })
 }
 
 private fun LinearLayout.labeled(label: String, field: View) {
