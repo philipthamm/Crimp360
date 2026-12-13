@@ -18,7 +18,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 - Center the plan selector above a large Play button styled like the timer ring, with easy access to the last-used plan.
 - Place circular Plans and History icon buttons in the bottom-left and bottom-right corners. Match the white plan selector and navigation icons to the title. Use the orange UI accent for Play.
 - Use the NetworkCheck typography, toolbar, and button styling. Place Settings and GitHub in the top-right corner.
-- Use **Crimp360** as the app name. Use the PT wordmark and gray carabiner for the launcher and splash screen.
+- Use **Crimp360** as the app name. Use a centered black carabiner with a black locking sleeve on the orange accent background for the launcher and splash screen.
 
 ### 3D Visualization
 
@@ -77,7 +77,7 @@ Use the NetworkCheck dark surfaces with an orange UI accent sampled from the mod
 ### Mandatory UI Rules for Visual Simplicity
 
 - Show only the text needed for the current task. Omit greetings, subtitles, introductions, promotional text, feature descriptions, and decorative text blocks.
-- Use the **Crimp360** name and the PT and carabiner logo sparingly. Keep branding subordinate to the content and omit embellishments.
+- Use the **Crimp360** name and the carabiner logo sparingly. Keep branding subordinate to the content and omit embellishments.
 - Avoid duplicate headings and labels. Use at most one screen title and only when it helps users orient themselves. Avoid repeating information across the header, cards, and content.
 - Use familiar icons for functional actions such as play, pause, back, next, Settings, and GitHub in the NetworkCheck style. Use a short label when an icon is ambiguous. Omit visible labels for self-explanatory icons and retain accessibility labels. Omit decorative icons, emoji, illustrations, badges, and arbitrary symbols.
 - Make the 3D model the main content and maximize the space for the model. Show controls where they are needed. Limit the workout view to the countdown, necessary status and grip information, progress, and controls, with each item shown once.
@@ -95,7 +95,7 @@ Work through the following tasks in order. Update each checkbox after completing
 - [x] Review the reference repositories and identify reusable model and Android components.
 - [x] Create a standalone Android project with its own app ID, build setup, and test structure.
 - [x] Implement the base layout, navigation, and restrained branding.
-- [x] Define and integrate the **Crimp360** app name and PT logo with a gray carabiner for the launcher and splash assets.
+- [x] Define and integrate the **Crimp360** app name and black carabiner icon on orange for the launcher and splash assets.
 - [x] Transfer the Settings and GitHub menu bar from NetworkCheck.
 - [x] Transfer automatic and manual release checks and secure APK installation, using a separate release configuration.
 
@@ -151,5 +151,5 @@ A user can start **Crimp360** offline, create a custom plan, select the pocket t
 ## Assumptions and Open Details
 
 - Version 1 requires shared symmetrical grip and finger settings, added weight, grip technique, and JSON import and export.
-- The app name is **Crimp360**. Use the same PT logo style as the other apps and pair it with a gray climbing carabiner. Use English exclusively for app text, source code, comments, and documentation. Choose reasonable defaults for the minimum Android version, 3D technology, and navigation layout. The app is Android-only.
+- The app name is **Crimp360**. Use English exclusively for app text, source code, comments, and documentation. Choose reasonable defaults for the minimum Android version, 3D technology, and navigation layout. The app is Android-only.
 - Negative weight values for assistance and vibration are optional. Cloud sync, social features, and AI workout planning are outside the scope of version 1.
