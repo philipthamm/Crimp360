@@ -1,5 +1,4 @@
 <resources>
-    <color name="pt_launcher_background">#E9E4D3</color>
     <color name="ui_accent">#F86812</color>
     <string name="app_name">Crimp360</string>
     <string name="countdown_sound" translatable="false">Countdown sound</string>

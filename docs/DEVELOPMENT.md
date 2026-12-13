@@ -38,7 +38,7 @@ For a manual stable release, use a full clone and a tested commit on `main`. Set
 
 The bundled Captain Fingerfood 180° GLB uses the approved model geometry and its two-position animation. Its surface maps use ImageGen swatches of dark, oil-finished poplar with lengthwise and end grain and of orange braided nylon with navy flecks. Normal maps derived from the swatches add relief. Grip definitions use the original model geometry and the manufacturer's documented depths. [Model source](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180) · [Manufacturer's guide](https://m.media-amazon.com/images/I/B1qHcoYUfLL.pdf#page=2)
 
-The PT wordmark uses the original pixels from the NetworkCheck Android launcher. The settings and GitHub controls and the update implementation are also based on NetworkCheck. The 3D viewer uses Three.js. Their MIT notices are included in the repository and APK. [Original PT wordmark](https://github.com/philipthamm/NetworkCheck/blob/950f5ddb481451b297d1f3080d983666c0ab49aa/app/src/main/res/drawable-nodpi/pt_launcher_foreground.png) · [NetworkCheck notice](../licenses/NetworkCheck-MIT.txt) · [Three.js notice](../licenses/Three-MIT.txt)
+The settings and GitHub controls and the update implementation are based on NetworkCheck. The 3D viewer uses Three.js. Their MIT notices are included in the repository and APK. [NetworkCheck notice](../licenses/NetworkCheck-MIT.txt) · [Three.js notice](../licenses/Three-MIT.txt)
 
 ## License
 
