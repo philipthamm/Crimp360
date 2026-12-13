@@ -30,7 +30,7 @@ import java.util.Locale
 private const val BOARD_SETTLE_MILLIS = 3500L
 
 internal fun MainActivity.start(plan: Plan) {
-    if (failure != null || workout != null || plan.issue() != null) return
+    if (failure != null || workout != null || plan.issue(allowLegacyDuration = true) != null) return
     if (!AppUpdates.reserveWorkout(this)) {
         toast("An update is installing. Try again shortly.")
         return
@@ -149,13 +149,6 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private val sets = WorkoutCounter(host, "Sets", 0xff9ec8ff.toInt())
     private val reps = WorkoutCounter(host, "Reps", 0xffe0b2f3.toInt())
     private val hangs = WorkoutCounter(host, "Hangs", 0xffffcb6b.toInt())
-    private val confirm = host.button("Board is ready", primary = true) {
-        control(stopSound = workout.current.phase == Phase.CHANGE) { workout.confirmBoard(host.now) }
-    }
-    private val setupActions = host.line().apply {
-        gravity = Gravity.CENTER
-        addView(confirm, LinearLayout.LayoutParams(-2, -1))
-    }
     private val elapsedTime = totalTimeView(Gravity.START)
     private val remainingTime = totalTimeView(Gravity.END)
     private val previous = host.iconButton(R.drawable.ic_previous, "Previous step") {
@@ -206,10 +199,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         addView(progress, LinearLayout.LayoutParams(-1, host.dp(12)))
         addView(host.line().apply {
             addView(elapsedTime, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(FrameLayout(host).apply {
-                addView(transport, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
-                addView(setupActions, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER))
-            }, LinearLayout.LayoutParams(-2, -1))
+            addView(transport, LinearLayout.LayoutParams(-2, -1))
             addView(remainingTime, LinearLayout.LayoutParams(0, -1, 1f))
         }, LinearLayout.LayoutParams(-1, host.dp(52)))
     }
@@ -263,7 +253,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
                 host.finishWorkout(workout)
                 return
             }
-            if (!workout.isPaused && workout.current.phase != Phase.CHANGE &&
+            if (!workout.isPaused &&
                 (lastStep != workout.current || now - lastCheckpoint >= 2000)) {
                 if (!host.checkpoint(workout)) {
                     workout.pause(now, interrupted = true)
@@ -312,7 +302,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         timer.setIfChanged(time)
         countdown.describeIfChanged("$action, $time remaining")
         phaseRing.update(workout.phaseProgress, when {
-            needsBoard -> 0xffadb3b3.toInt()
+            needsBoard || adjustingBoard -> 0xffadb3b3.toInt()
             hanging -> 0xffff646e.toInt()
             else -> host.accentColor
         })
@@ -328,8 +318,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         reps.update(step.repetition, exercise.repetitions)
         hangs.update(workout.completed, workout.totalHolds)
         progress.progress = workout.progress
-        setupActions.visibility = if (needsBoard) View.VISIBLE else View.GONE
-        transport.visibility = if (needsBoard) View.GONE else View.VISIBLE
+        next.isEnabled = !needsBoard
+        next.alpha = if (next.isEnabled) 1f else .38f
         previous.isEnabled = workout.canBack
         skip.isEnabled = workout.canSkip
         previous.alpha = if (previous.isEnabled) 1f else .38f
@@ -362,8 +352,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         }
     }
 
-    private fun control(stopSound: Boolean = true, action: () -> Unit) {
-        if (stopSound) host.cue.stop()
+    private fun control(action: () -> Unit) {
+        host.cue.stop()
         action()
         if (workout.finished) {
             host.finishWorkout(workout)

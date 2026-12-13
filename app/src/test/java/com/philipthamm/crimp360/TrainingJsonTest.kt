@@ -29,7 +29,18 @@ class TrainingJsonTest {
         oldPlan.getJSONObject("plan").getJSONArray("exercises").getJSONObject(0).remove("warmUp")
         val oldExercise = TrainingJson.decodeBackup(oldPlan.toString()).plans.single().exercises.single()
         assertEquals(0, oldExercise.warmUp)
-        assertEquals(PREP_SECONDS, oldExercise.preparationSeconds)
+        assertEquals(20, oldExercise.preparationSeconds(first = true))
+        assertEquals(PREP_SECONDS, oldExercise.preparationSeconds(first = false))
+    }
+
+    @Test
+    fun legacyPlansAtTheDurationLimitRemainReadable() {
+        val longPlan = plan.copy(exercises = listOf(
+            exercise.copy(hang = 599, repetitions = 24, rest = 0, warmUp = 0),
+            exercise.copy(hang = 13, repetitions = 1, warmUp = 0),
+        ))
+        assertEquals(MAX_PLAN_SECONDS + 14L, longPlan.duration)
+        assertEquals(listOf(longPlan), TrainingJson.decodeBackup(TrainingJson.encodePlan(longPlan)).plans)
     }
 
     @Test
