@@ -3,12 +3,13 @@ package com.philipthamm.crimp360
 import android.content.Context
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 
 internal class ExerciseNumberField(
     context: Context,
-    val label: String,
+    label: String,
     initial: Int,
     range: IntRange,
 ) {
@@ -16,7 +17,13 @@ internal class ExerciseNumberField(
     private val picker = InlineNumberPicker(context).apply {
         id = View.generateViewId()
         maxValue = range.last - minimum
-        if (minimum < 0) displayedValues = range.map(Int::toString).toTypedArray()
+        if (minimum < 0) {
+            // The native numeric input filter strips the sign from formatted values.
+            for (index in 0 until childCount) {
+                (getChildAt(index) as? EditText)?.filters = emptyArray()
+            }
+            setFormatter { (minimum + it).toString() }
+        }
         wrapSelectorWheel = false
         value = initial - minimum
         contentDescription = label
