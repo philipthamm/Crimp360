@@ -1,8 +1,6 @@
 package com.philipthamm.crimp360
 
 import android.Manifest
-import android.app.Activity
-import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -301,7 +299,7 @@ internal object AppUpdates {
             .setContentIntent(open).setAutoCancel(true).build())
     }
 
-    fun show(activity: Activity) {
+    fun show(activity: MainActivity) {
         if (workoutActive) return
         val prefs = prefs(activity)
         val message = activity.text("", 15f)
@@ -312,15 +310,16 @@ internal object AppUpdates {
             setOnCheckedChangeListener { _, checked -> setEnabled(activity, checked) }
         }
         val fields = activity.column().apply {
-            padding(22, 12)
+            padding(10, 12)
             addView(toggle)
             addView(message.apply { setPadding(0, activity.dp(14), 0, 0) })
         }
-        val dialog = AlertDialog.Builder(activity).setTitle("App updates · ${BuildConfig.VERSION_NAME}")
-            .setView(fields).setNegativeButton("Close", null).setPositiveButton("Check now", null)
-            .setNeutralButton("Notifications", null).show()
-        val check = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        val notifications = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+        val dialog = AppDialog(activity, "App updates · ${BuildConfig.VERSION_NAME}", R.drawable.ic_update)
+        dialog.content(fields)
+        val check = dialog.action("Check now", R.drawable.ic_update) {}
+        val notifications = dialog.action("Notifications", R.drawable.ic_bell) {}
+        dialog.closeButton()
+        dialog.show()
         fun render() {
             val action = prefs.getString("action", null)
             message.text = if (BuildConfig.DEBUG) "App updates are available in the signed release."

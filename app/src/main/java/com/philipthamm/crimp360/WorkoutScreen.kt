@@ -1,15 +1,12 @@
 package com.philipthamm.crimp360
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -20,7 +17,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.ProgressBar
 import android.widget.TextView
 import java.time.Instant
 import java.time.ZoneId
@@ -87,8 +83,9 @@ internal fun MainActivity.finishWorkout(item: Workout) {
     workoutScreen?.close()
     if (!save(library.copy(history = library.history.filterNot { it.id == session.id } + session))) {
         checkpoint(item)
-        AlertDialog.Builder(this).setTitle("Workout could not be saved")
-            .setPositiveButton("Retry") { _, _ -> finishWorkout(item) }.show()
+        val dialog = AppDialog(this, "Workout could not be saved", R.drawable.ic_save)
+        dialog.action("Retry", R.drawable.ic_repeat) { finishWorkout(item) }
+        dialog.show()
         return
     }
     store.clearCheckpoint()
@@ -119,7 +116,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         padding(18, 0)
         setAutoSizeTextTypeUniformWithConfiguration(18, timerSize, 1, TypedValue.COMPLEX_UNIT_SP)
     }
-    private val phaseRing = ProgressRing(host, 6)
+    private val phaseRing = ProgressRing(host, 6, handle = true)
     private val countdown = FrameLayout(host).apply {
         addView(phaseRing, FrameLayout.LayoutParams(-1, -1))
         addView(timer.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },
@@ -133,6 +130,9 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             }
         }
         setOnClickListener { togglePause() }
+        setOnTouchListener(RingTouch(host, workout, ::paint) { cancel ->
+            control { workout.finishSeek(host.now, cancel) }
+        })
     }
     private val position = host.text("", 14f, MUTED).apply { gravity = Gravity.CENTER }
     val model = FrameLayout(host).apply {
@@ -146,7 +146,6 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         addView(host.roundIconButton(R.drawable.ic_stop, "End workout", 0xffae415d.toInt(), host::endWorkout))
         addView(properties, LinearLayout.LayoutParams(0, -2, 1f))
     }
-    private val sets = WorkoutCounter(host, "Sets", 0xff9ec8ff.toInt())
     private val reps = WorkoutCounter(host, "Reps", 0xffe0b2f3.toInt())
     private val hangs = WorkoutCounter(host, "Hangs", 0xffffcb6b.toInt())
     private val elapsedTime = totalTimeView(Gravity.START)
@@ -157,10 +156,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private val pause = host.iconButton(R.drawable.ic_pause, "Pause workout", ::togglePause)
     private val next = host.iconButton(R.drawable.ic_next, "Next step") { control { workout.next(host.now) } }
     private val skip = host.iconButton(R.drawable.ic_skip, "Skip hang") { control { workout.skipHang(host.now) } }
-    private val progress = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
-        max = 100
-        progressTintList = ColorStateList.valueOf(host.accentColor)
-    }
+    private val progress = WorkoutTimeline(host, workout)
     private val transport = host.line().apply {
         gravity = Gravity.CENTER
         listOf(previous, pause, next, skip).forEach {
@@ -189,7 +185,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         setPadding(host.dp(12), 0, host.dp(12), host.dp(8))
         addView(host.line().apply {
             gravity = Gravity.CENTER
-            listOf(sets, reps, hangs).forEach {
+            listOf(reps, hangs).forEach {
                 addView(it, LinearLayout.LayoutParams(host.dp(64), host.dp(64)).apply {
                     marginStart = host.dp(6)
                     marginEnd = host.dp(6)
@@ -229,7 +225,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             val timerDiameter = minOf(host.dp(280), width * 3 / 4, height * 37 / 100)
             val counterDiameter = minOf(host.dp(80), width / 5, height * 12 / 100)
             countdown.resizeSquare(timerDiameter)
-            listOf(sets, reps, hangs).forEach { it.resizeSquare(counterDiameter) }
+            listOf(reps, hangs).forEach { it.resizeSquare(counterDiameter) }
         }
     }
 
@@ -276,6 +272,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     }
 
     fun close() {
+        workout.finishSeek(host.now, cancel = true)
         handler.removeCallbacks(beat)
         propertyPopup?.dismiss()
     }
@@ -302,8 +299,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         timer.setIfChanged(time)
         countdown.describeIfChanged("$action, $time remaining")
         phaseRing.update(workout.phaseProgress, when {
-            needsBoard || adjustingBoard -> 0xffadb3b3.toInt()
-            hanging -> 0xffff646e.toInt()
+            workout.isSetup -> 0xffadb3b3.toInt()
+            hanging -> HANG_RED
             else -> host.accentColor
         })
         position.visibility = if (adjustingBoard) View.VISIBLE else View.GONE
@@ -314,10 +311,9 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             properties.removeAllViews()
             properties.addWorkoutProperties(exercise, ::showProperty)
         }
-        sets.update(step.set, exercise.sets)
         reps.update(step.repetition, exercise.repetitions)
         hangs.update(workout.completed, workout.totalHolds)
-        progress.progress = workout.progress
+        progress.invalidate()
         next.isEnabled = !needsBoard
         next.alpha = if (next.isEnabled) 1f else .38f
         previous.isEnabled = workout.canBack
@@ -411,7 +407,7 @@ private class WorkoutCounter(context: Context, private val label: String, privat
 }
 
 @SuppressLint("ViewConstructor")
-internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PANEL) : View(context) {
+internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PANEL, private val handle: Boolean = false) : View(context) {
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = trackColor
         style = Paint.Style.STROKE
@@ -419,6 +415,7 @@ internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PAN
     }
     private val arc = Paint(track).apply { color = context.accentColor; strokeCap = Paint.Cap.ROUND }
     private val bounds = RectF()
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var progress = 0f
 
@@ -435,7 +432,7 @@ internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PAN
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val inset = track.strokeWidth / 2 + 1
+        val inset = if (handle) context.dp(6).toFloat() else track.strokeWidth / 2 + 1
         bounds.set(inset, inset, w - inset, h - inset)
     }
 
@@ -443,6 +440,13 @@ internal class ProgressRing(context: Context, stroke: Int, trackColor: Int = PAN
         super.onDraw(canvas)
         canvas.drawOval(bounds, track)
         if (progress > 0) canvas.drawArc(bounds, -90f, progress * 360f, false, arc)
+        if (handle) {
+            dot.color = arc.color
+            canvas.save()
+            canvas.rotate(progress * 360f, bounds.centerX(), bounds.centerY())
+            canvas.drawCircle(bounds.centerX(), bounds.top, bounds.top, dot)
+            canvas.restore()
+        }
     }
 }
 
@@ -450,7 +454,7 @@ internal fun MainActivity.showSummary(session: Session) {
     render(Screen.SUMMARY, "Workout complete", ::showHome) {
         scrollBody {
             addView(text(session.plan.name, 22f, PAPER, true).apply { padding(0, 10) })
-            addView(text("${session.completed}/${session.plan.exercises.sumOf { it.holdCount }} hangs", 28f, accentColor, true))
+            addView(text("${session.completed}/${session.plan.exercises.sumOf { it.repetitions }} hangs", 28f, accentColor, true))
             addView(text("${session.skipped} skipped · ${clock(session.elapsed / 1000)} training", 16f, MUTED).apply { padding(0, 10) })
             addView(button("View workout", action = { showDetails(session) }))
             addView(button("Done", primary = true, action = ::showHome))

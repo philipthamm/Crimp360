@@ -5,11 +5,11 @@ import org.junit.Test
 import org.json.JSONObject
 
 class TrainingJsonTest {
-    private val exercise = Exercise(grip = Grip.OUTER_20, weight = -2.5, sets = 1, repetitions = 2, warmUp = 12)
+    private val exercise = Exercise(grip = Grip.OUTER_20, weight = -2.5, repetitions = 2, warmUp = 12)
     private val plan = Plan(name = "Original", exercises = listOf(exercise))
     private val history = Session(newId(), plan, 123, 13000, false, listOf(
-        Interval(0, 1, 1, 7000, Outcome.COMPLETE),
-        Interval(0, 1, 2, 500, Outcome.SKIPPED),
+        Interval(0, 1, 7000, Outcome.COMPLETE),
+        Interval(0, 2, 500, Outcome.SKIPPED),
     ))
     private val library = Library(listOf(plan.copy(name = "Renamed")), listOf(history), plan.id)
 
@@ -65,7 +65,7 @@ class TrainingJsonTest {
     @Test
     fun invalidAndOutOfRangeImportsAreRejectedWithoutMutatingData() {
         val valid = TrainingJson.encodePlan(plan)
-        val wrongVersion = valid.replace("\"formatVersion\": 1", "\"formatVersion\": 2")
+        val wrongVersion = valid.replace("\"formatVersion\": 2", "\"formatVersion\": 3")
         val invalidGrip = valid.replace("OUTER_20", "CENTER_22")
         val wrongType = valid.replace("\"fingers\": 15", "\"fingers\": \"15\"")
         val nonInteger = valid.replace("\"hang\": 7", "\"hang\": 7.2")
@@ -99,5 +99,32 @@ class TrainingJsonTest {
         assertTrue(gripsAllow(Grip.INSET_30_SHORT, Digit.MIDDLE.bit, Technique.OPEN))
         assertFalse(gripsAllow(Grip.INSET_30_SHORT, Digit.MIDDLE.bit, Technique.HALF))
         assertFalse(gripsAllow(Grip.OUTER_20, Digit.INDEX.bit or Digit.LITTLE.bit, Technique.OPEN))
+    }
+
+    @Test
+    fun legacyBreaksAndRecordedRepetitionsSurviveMigrationAndExport() {
+        val root = JSONObject(TrainingJson.encodeLibrary(library.copy(ongoing = history)))
+            .put("formatVersion", 1)
+        val saved = root.getJSONArray("history").getJSONObject(0)
+        val ongoing = root.getJSONObject("ongoing")
+        for (source in listOf(root.getJSONArray("plans").getJSONObject(0), saved.getJSONObject("plan"),
+                ongoing.getJSONObject("plan"))) {
+            source.getJSONArray("exercises").getJSONObject(0).put("sets", 2).put("setRest", 30)
+        }
+        for (session in listOf(saved, ongoing)) {
+            session.getJSONArray("intervals").getJSONObject(0).put("set", 1)
+            session.getJSONArray("intervals").getJSONObject(1).put("set", 2)
+        }
+        val converted = TrainingJson.decodeLibrary(root.toString())
+        val migrated = converted.plans.single()
+        assertEquals(4, migrated.exercises.single().repetitions)
+        assertEquals(listOf(12, 7, 10, 7, 30, 7, 10, 7), migrated.steps().map { it.seconds })
+        assertEquals(90L, migrated.duration)
+        assertEquals(listOf(1, 4), converted.history.single().intervals.map { it.repetition })
+        assertEquals(converted.ongoing, converted.history.single())
+        val encoded = TrainingJson.encodeBackup(converted)
+        for (key in listOf("\"sets\"", "\"setRest\"", "\"set\"")) assertFalse(encoded.contains(key))
+        assertEquals(Backup(converted.plans, converted.history, false), TrainingJson.decodeBackup(encoded))
+        assertEquals(converted, TrainingJson.decodeLibrary(TrainingJson.encodeLibrary(converted)))
     }
 }
