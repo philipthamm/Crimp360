@@ -19,7 +19,7 @@ Choose your grip, fingers, and technique. Use the number wheels in the form to s
 
 <p>
   <img src="docs/screenshots/exercise.png" width="220" alt="Exercise editor with grip and finger controls, a live board preview, and an orange checkmark">
-  <img src="docs/screenshots/workout.png" width="220" alt="Active hang with red grip highlights and timer, Reps and Hangs counters, a color-coded timeline, and playback controls">
+  <img src="docs/screenshots/workout.png" width="220" alt="Orange rest timer with Reps and Hangs counters, a color-coded workout timeline, and playback controls">
 </p>
 
 ## Review your training
