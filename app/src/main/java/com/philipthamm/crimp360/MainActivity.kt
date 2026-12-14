@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     internal lateinit var library: Library
     internal var draft: Plan? = null
     internal var editorIndex = 0
+    internal var activeWheel: ExerciseNumberField? = null
     internal var workout: Workout? = null
     internal var workoutScreen: WorkoutScreen? = null
     internal var historyDate: java.time.LocalDate? = null
@@ -107,6 +109,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        activeWheel?.lock()
         workout?.let {
             it.pause(now, interrupted = true)
             checkpoint(it)
@@ -129,6 +132,13 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            activeWheel?.let { if (!it.contains(event)) it.lock() }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         when (screen) {
@@ -145,6 +155,7 @@ class MainActivity : Activity() {
     ) {
         if (displayedBoard && !useBoard) board.setActive(false)
         displayedBoard = useBoard
+        activeWheel = null
         screen = view
         updateButton = null
         badge = null

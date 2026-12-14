@@ -15,7 +15,7 @@ Look around the 3D hangboard or watch the camera move in on each labeled grip. W
 
 ## Build a plan and train
 
-Choose your grip, fingers, and technique. Use the number wheels in the form to set weight in whole kilograms and adjust times and repetitions. Tap the checkmark to apply the exercise. Your grip glows red during hangs. The timer ring is red while you hang and orange during warm-ups and rests. Tap to pause or resume, or drag the end of the ring to adjust the current countdown. The bar below Reps and Hangs shows the full workout and darkens as you go. Reach the end for a short confetti celebration.
+Choose your grip, fingers, and technique. Tap a number wheel to activate it, then swipe to change the weight in whole kilograms, times or repetitions. Tap outside the wheel to lock it again. Tap the checkmark to apply the exercise. Your grip glows red during hangs. The timer ring is red while you hang and orange during warm-ups and rests. Tap to pause or resume, or drag the end of the ring to adjust the current countdown. The bar below Reps and Hangs shows the full workout and darkens as you go. Reach the end for a short confetti celebration.
 
 <p>
   <img src="docs/screenshots/exercise.png" width="220" alt="Exercise editor with grip and finger controls, a live board preview, and an orange checkmark">
