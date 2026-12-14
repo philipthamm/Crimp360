@@ -1,7 +1,6 @@
 package com.philipthamm.crimp360
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -41,11 +40,13 @@ internal fun MainActivity.export(plan: Plan?) {
             toast("The JSON export could not be created.")
             return@launch
         }
-        val choices = arrayOf("Save file", "Share file")
-        AlertDialog.Builder(this@export).setTitle("Export JSON").setItems(choices) { _, where ->
-            if (where == 0) saveExport(file, if (plan == null) "Crimp360-backup.json" else "Crimp360-plan.json")
-            else shareExport(file)
-        }.show()
+        val dialog = AppDialog(this@export, "Export JSON", R.drawable.ic_export)
+        dialog.action("Save file", R.drawable.ic_save) {
+            saveExport(file, if (plan == null) "Crimp360-backup.json" else "Crimp360-plan.json")
+        }
+        dialog.action("Share file", R.drawable.ic_share) { shareExport(file) }
+        dialog.closeButton("Cancel")
+        dialog.show()
     }
 }
 
@@ -124,15 +125,20 @@ private fun MainActivity.confirmImport(backup: Backup) {
             showPlans()
         }
     }
-    if (preview.conflicting == 0) {
-        AlertDialog.Builder(this).setTitle(if (backup.single) "Import plan?" else "Import backup?")
-            .setMessage("${backup.plans.size} plans · ${backup.history.size} workouts")
-            .setNegativeButton("Cancel", null).setPositiveButton("Import") { _, _ -> apply(false) }.show()
-    } else {
-        AlertDialog.Builder(this).setTitle("Matching records differ")
-            .setMessage("Keep both versions or replace matching records with the imported versions.")
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Keep both") { _, _ -> apply(false) }
-            .setPositiveButton("Replace") { _, _ -> apply(true) }.show()
+    val title = when {
+        preview.conflicting > 0 -> "Matching records differ"
+        backup.single -> "Import plan?"
+        else -> "Import backup?"
     }
+    val dialog = AppDialog(this, title, R.drawable.ic_import)
+    if (preview.conflicting == 0) {
+        dialog.message("${backup.plans.size} plans · ${backup.history.size} workouts")
+        dialog.action("Import", R.drawable.ic_check) { apply(false) }
+    } else {
+        dialog.message("Keep both versions or replace matching records with the imported versions.")
+        dialog.action("Keep both", R.drawable.ic_copy) { apply(false) }
+        dialog.action("Replace", R.drawable.ic_import, destructive = true) { apply(true) }
+    }
+    dialog.closeButton("Cancel")
+    dialog.show()
 }

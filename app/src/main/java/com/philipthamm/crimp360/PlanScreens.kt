@@ -1,15 +1,12 @@
 package com.philipthamm.crimp360
 
-import android.app.AlertDialog
 import android.text.InputFilter
 import android.text.InputType
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.text.TextWatcher
 import android.text.Editable
 import java.util.Locale
@@ -47,22 +44,24 @@ private fun MainActivity.editPlan(plan: Plan) {
 }
 
 private fun MainActivity.planActions(plan: Plan) {
-    val items = arrayOf("Edit", "Duplicate", "Export JSON", "Delete")
-    AlertDialog.Builder(this).setTitle(plan.name).setItems(items) { _, where ->
-        when (where) {
-            0 -> editPlan(plan)
-            1 -> {
-                val copy = plan.duplicate()
-                if (save(library.copy(plans = library.plans + copy))) editPlan(copy)
-            }
-            2 -> export(plan)
-            3 -> AlertDialog.Builder(this).setTitle("Delete ${plan.name}?")
-                .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
-                    if (save(library.copy(plans = library.plans.filterNot { it.id == plan.id },
-                            lastPlan = library.lastPlan.takeUnless { it == plan.id }))) showPlans()
-                }.show()
+    val dialog = AppDialog(this, plan.name, R.drawable.ic_plans)
+    dialog.action("Edit", R.drawable.ic_edit) { editPlan(plan) }
+    dialog.action("Duplicate", R.drawable.ic_copy) {
+        val copy = plan.duplicate()
+        if (save(library.copy(plans = library.plans + copy))) editPlan(copy)
+    }
+    dialog.action("Export JSON", R.drawable.ic_export) { export(plan) }
+    dialog.action("Delete", R.drawable.ic_delete, destructive = true) {
+        val confirm = AppDialog(this, "Delete ${plan.name}?", R.drawable.ic_delete)
+        confirm.action("Delete", R.drawable.ic_delete, destructive = true) {
+            if (save(library.copy(plans = library.plans.filterNot { it.id == plan.id },
+                    lastPlan = library.lastPlan.takeUnless { it == plan.id }))) showPlans()
         }
-    }.show()
+        confirm.closeButton("Cancel")
+        confirm.show()
+    }
+    dialog.closeButton("Cancel")
+    dialog.show()
 }
 
 internal fun MainActivity.leaveEditor() {
@@ -73,11 +72,13 @@ internal fun MainActivity.leaveEditor() {
         showPlans()
         return
     }
-    AlertDialog.Builder(this).setTitle("Discard unsaved changes?")
-        .setNegativeButton("Keep editing", null).setPositiveButton("Discard") { _, _ ->
-            draft = null
-            showPlans()
-        }.show()
+    val dialog = AppDialog(this, "Discard unsaved changes?", R.drawable.ic_edit)
+    dialog.action("Discard", R.drawable.ic_delete, destructive = true) {
+        draft = null
+        showPlans()
+    }
+    dialog.closeButton("Keep editing")
+    dialog.show()
 }
 
 internal fun MainActivity.showEditor() {
@@ -155,8 +156,8 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
                         addView(exerciseFact(R.drawable.ic_weight, weight, "Weight, $weight"),
                             LinearLayout.LayoutParams(0, -2, 1f))
                     })
-                    addView(exerciseFact(R.drawable.ic_repeat, "${item.sets} × ${item.repetitions} × ${item.hang}s",
-                        "Sets, ${item.sets}. Repetitions, ${item.repetitions}. Seconds per hang, ${item.hang}"))
+                    addView(exerciseFact(R.drawable.ic_repeat, "${item.repetitions} × ${item.hang}s",
+                        "Repetitions, ${item.repetitions}. Seconds per hang, ${item.hang}"))
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(iconButton(R.drawable.ic_edit, "Actions for exercise ${index + 1}") { exerciseActions(index) })
             })
@@ -166,34 +167,40 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
 
 private fun MainActivity.exerciseActions(index: Int) {
     val plan = draft ?: return
-    val options = buildList {
-        add("Edit")
-        if (index > 0) add("Move up")
-        if (index < plan.exercises.lastIndex) add("Move down")
-        if (plan.exercises.size < MAX_EXERCISES) add("Duplicate")
-        add("Delete")
+    val exercises = plan.exercises.toMutableList()
+    fun update(selected: Int) {
+        draft = plan.copy(exercises = exercises)
+        editorIndex = selected
+        showEditor()
     }
-    AlertDialog.Builder(this).setTitle(plan.exercises[index].grip.title)
-        .setItems(options.toTypedArray()) { _, selection ->
-            val exercises = draft?.exercises?.toMutableList() ?: return@setItems
-            when (options[selection]) {
-                "Edit" -> return@setItems showExercise(index)
-                "Move up" -> { val item = exercises.removeAt(index); exercises.add(index - 1, item); editorIndex = index - 1 }
-                "Move down" -> { val item = exercises.removeAt(index); exercises.add(index + 1, item); editorIndex = index + 1 }
-                "Duplicate" -> { exercises.add(index + 1, exercises[index]); editorIndex = index + 1 }
-                "Delete" -> { exercises.removeAt(index); editorIndex = index.coerceAtMost(exercises.lastIndex) }
-            }
-            draft = draft?.copy(exercises = exercises)
-            showEditor()
-        }.show()
+    fun move(target: Int) {
+        exercises.add(target, exercises.removeAt(index))
+        update(target)
+    }
+    val dialog = AppDialog(this, exercises[index].grip.title, R.drawable.ic_grip)
+    dialog.action("Edit", R.drawable.ic_edit) { showExercise(index) }
+    if (index > 0) dialog.action("Move up", R.drawable.ic_up) { move(index - 1) }
+    if (index < exercises.lastIndex) dialog.action("Move down", R.drawable.ic_down) { move(index + 1) }
+    if (exercises.size < MAX_EXERCISES) dialog.action("Duplicate", R.drawable.ic_copy) {
+        exercises.add(index + 1, exercises[index])
+        update(index + 1)
+    }
+    dialog.action("Delete", R.drawable.ic_delete, destructive = true) {
+        exercises.removeAt(index)
+        update(index.coerceAtMost(exercises.lastIndex))
+    }
+    dialog.closeButton("Cancel")
+    dialog.show()
 }
 
 private fun MainActivity.showExercise(index: Int) {
     val initial = draft?.exercises?.getOrNull(index) ?: return
     editorIndex = index
     val grips = Grip.selectable
-    val grip = choice(grips.map(Grip::choice), grips.indexOf(initial.grip.trainingGrip), "Grip")
-    val technique = choice(Technique.entries.map(Technique::label), initial.technique.ordinal, "Grip technique")
+    var selectedGrip = initial.grip.trainingGrip
+    var selectedTechnique = initial.technique
+    val grip = button(selectedGrip.choice) {}
+    val technique = button(selectedTechnique.label) {}
     val fingers = Digit.entries.map { digit ->
         CheckBox(this).apply {
             text = digit.label
@@ -209,8 +216,6 @@ private fun MainActivity.showExercise(index: Int) {
     val hang = ExerciseNumberField(this, "Hang (seconds)", initial.hang, HANG_RANGE)
     val rest = ExerciseNumberField(this, "Rest (seconds)", initial.rest, PREPARATION_REST_RANGE)
     val reps = ExerciseNumberField(this, "Repetitions", initial.repetitions, REPETITION_RANGE)
-    val sets = ExerciseNumberField(this, "Sets", initial.sets, SET_RANGE)
-    val setRest = ExerciseNumberField(this, "Set rest (seconds)", initial.setRest, PREPARATION_REST_RANGE)
     val error = text("", 14f, RED)
     val fields = column().apply {
         padding(20, 6)
@@ -222,12 +227,14 @@ private fun MainActivity.showExercise(index: Int) {
         }
         addNumberRow(weightField, warmUp)
         addNumberRow(hang, rest)
-        addNumberRow(reps, sets)
-        addNumberRow(setRest)
+        addNumberRow(reps)
+        if (initial.restOverrides.isNotEmpty()) {
+            addView(text("Custom breaks after reps ${initial.restOverrides.keys.joinToString()}. Changing Rest resets these breaks.", 14f, MUTED))
+        }
         addView(error)
     }
-    fun selection() = initial.copy(grip = grips[grip.selectedItemPosition],
-        technique = Technique.entries[technique.selectedItemPosition],
+    fun selection() = initial.copy(grip = selectedGrip,
+        technique = selectedTechnique,
         fingers = Digit.entries.sumOf { if (fingers[it.ordinal].isChecked) it.bit else 0 })
     fun preview() {
         val selected = selection()
@@ -237,7 +244,9 @@ private fun MainActivity.showExercise(index: Int) {
     fun apply() {
         val edited = selection().copy(
             weight = weight, warmUp = warmUp.value, hang = hang.value, rest = rest.value,
-            repetitions = reps.value, sets = sets.value, setRest = setRest.value,
+            repetitions = reps.value,
+            restOverrides = if (rest.value != initial.rest) emptyMap()
+                else initial.restOverrides.filterKeys { it < reps.value },
         )
         val issue = edited.issue()
         if (issue != null) {
@@ -263,30 +272,28 @@ private fun MainActivity.showExercise(index: Int) {
             addView(form, LinearLayout.LayoutParams(-1, 0, 1.2f))
         }
     }
-    var selectedGrip = grip.selectedItemPosition
-    val watcher = object : android.widget.AdapterView.OnItemSelectedListener {
-        override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-        override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-            if (parent === grip && position != selectedGrip) {
-                selectedGrip = position
-                grips[position].defaultPocketFingers?.let { mask ->
+    grip.setOnClickListener {
+        choose("Grip", R.drawable.ic_grip, grips.map(Grip::choice), grips.indexOf(selectedGrip)) { index ->
+            if (selectedGrip != grips[index]) {
+                selectedGrip = grips[index]
+                grip.text = selectedGrip.choice
+                selectedGrip.defaultPocketFingers?.let { mask ->
                     Digit.entries.forEach { fingers[it.ordinal].isChecked = mask and it.bit != 0 }
                 }
+                preview()
             }
-            if (grip.selectedItemPosition >= 0 && technique.selectedItemPosition >= 0) preview()
         }
     }
-    grip.onItemSelectedListener = watcher
-    technique.onItemSelectedListener = watcher
+    technique.setOnClickListener {
+        choose("Grip technique", R.drawable.ic_technique, Technique.entries.map(Technique::label),
+            selectedTechnique.ordinal) { index ->
+            selectedTechnique = Technique.entries[index]
+            technique.text = selectedTechnique.label
+            preview()
+        }
+    }
     fingers.forEach { it.setOnCheckedChangeListener { _, _ -> preview() } }
     preview()
-}
-
-private fun MainActivity.choice(items: List<String>, index: Int, label: String) = Spinner(this).apply {
-    adapter = ArrayAdapter(this@choice, android.R.layout.simple_spinner_dropdown_item, items)
-    setSelection(index)
-    contentDescription = label
-    minimumHeight = dp(46)
 }
 
 private fun LinearLayout.addNumberRow(vararg fields: ExerciseNumberField) {

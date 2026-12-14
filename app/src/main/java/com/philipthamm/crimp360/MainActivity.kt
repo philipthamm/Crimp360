@@ -1,7 +1,6 @@
 package com.philipthamm.crimp360
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
@@ -189,7 +188,7 @@ class MainActivity : Activity() {
         render(Screen.HOME, "Crimp360", useBoard = true, actions = {
             addView(headerIcon(R.drawable.ic_settings, "Settings", ::showSettings))
             addView(FrameLayout(this@MainActivity).apply {
-                updateButton = headerIcon(R.drawable.ic_github, "GitHub repository", ::openGitHub)
+                updateButton = headerIcon(R.drawable.ic_github, "About Crimp360", ::showAbout)
                 addView(updateButton, FrameLayout.LayoutParams(-1, -1))
                 badge = View(this@MainActivity).apply {
                     background = panel(BADGE_GREEN, 5)
@@ -250,11 +249,9 @@ class MainActivity : Activity() {
     private fun choosePlan() {
         val plans = library.plans
         val checked = plans.indexOfFirst { it.id == library.lastPlan }.coerceAtLeast(0)
-        AlertDialog.Builder(this).setTitle("Training plan")
-            .setSingleChoiceItems(plans.map(Plan::name).toTypedArray(), checked) { dialog, index ->
-                if (save(library.copy(lastPlan = plans[index].id))) showHome()
-                dialog.dismiss()
-            }.setNegativeButton("Cancel", null).show()
+        choose("Training plan", R.drawable.ic_plans, plans.map(Plan::name), checked) { index ->
+            if (save(library.copy(lastPlan = plans[index].id))) showHome()
+        }
     }
 
     internal fun showSettings() {
@@ -284,16 +281,14 @@ class MainActivity : Activity() {
     private fun chooseUpdateChannel() {
         val channels = UpdateChannel.entries
         val current = AppUpdates.channel(this)
-        AlertDialog.Builder(this).setTitle("Update channel")
-            .setSingleChoiceItems(channels.map(UpdateChannel::label).toTypedArray(), current.ordinal) { dialog, index ->
-                val selected = channels[index]
-                dialog.dismiss()
-                if (selected != current) {
-                    AppUpdates.setChannel(this, selected)
-                    showSettings()
-                    scope.launch { AppUpdates.checkOnOpen(this@MainActivity) }
-                }
-            }.setNegativeButton("Cancel", null).show()
+        choose("Update channel", R.drawable.ic_channel, channels.map(UpdateChannel::label), current.ordinal) { index ->
+            val selected = channels[index]
+            if (selected != current) {
+                AppUpdates.setChannel(this, selected)
+                showSettings()
+                scope.launch { AppUpdates.checkOnOpen(this@MainActivity) }
+            }
+        }
     }
 
     internal fun save(next: Library): Boolean {
@@ -338,7 +333,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun settingsRow(icon: Int, item: View) = line().apply {
+    internal fun settingsRow(icon: Int, item: View) = line().apply {
         addView(ImageView(this@MainActivity).apply {
             setImageResource(icon)
             imageTintList = ColorStateList.valueOf(accentColor)
@@ -376,12 +371,24 @@ class MainActivity : Activity() {
         val version = AppUpdates.availableVersion(this)
         badge?.visibility = if (version == null) View.GONE else View.VISIBLE
         updateButton?.contentDescription =
-            if (version == null) "GitHub repository" else "Open version $version on GitHub"
+            if (version == null) "About Crimp360" else "About Crimp360, update $version available"
+    }
+
+    private fun showAbout() {
+        val dialog = AppDialog(this, "About Crimp360", R.drawable.ic_info)
+        dialog.info("Version", BuildConfig.VERSION_NAME, R.drawable.ic_update)
+        dialog.info("Author", "Philip Thamm", R.drawable.ic_author)
+        dialog.info("License", "GPL v3 · Paid license available for proprietary distribution", R.drawable.ic_license)
+        dialog.info("GitHub repository", "philipthamm/Crimp360", R.drawable.ic_github, ::openGitHub)
+        AppUpdates.availableVersion(this)?.let { version ->
+            dialog.action("View update $version", R.drawable.ic_update) { AppUpdates.show(this) }
+        }
+        dialog.closeButton()
+        dialog.show()
     }
 
     private fun openGitHub() {
-        val version = AppUpdates.availableVersion(this)
-        val uri = android.net.Uri.parse(if (version == null) REPOSITORY else "$RELEASES/tag/v$version")
+        val uri = android.net.Uri.parse(REPOSITORY)
         try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
         } catch (_: ActivityNotFoundException) {

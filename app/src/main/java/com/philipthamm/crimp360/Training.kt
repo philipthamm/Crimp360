@@ -60,8 +60,7 @@ internal const val MAX_NAME = 80
 internal const val MAX_WEIGHT_KG = 200
 internal val HANG_RANGE = 1..600
 internal val PREPARATION_REST_RANGE = 0..1800
-internal val REPETITION_RANGE = 1..50
-internal val SET_RANGE = 1..20
+internal val REPETITION_RANGE = 1..1000
 
 internal fun gripsAllow(grip: Grip, fingers: Int, technique: Technique): Boolean {
     if (fingers !in 1..31) return false
@@ -92,8 +91,7 @@ internal data class Exercise(
     val hang: Int = 7,
     val rest: Int = 10,
     val repetitions: Int = 3,
-    val sets: Int = 2,
-    val setRest: Int = 60,
+    val restOverrides: Map<Int, Int> = emptyMap(),
     val warmUp: Int = 0,
 ) {
     fun preparationSeconds(first: Boolean) = when {
@@ -101,16 +99,19 @@ internal data class Exercise(
         first -> INITIAL_PREP_SECONDS
         else -> PREP_SECONDS
     }
-    val duration get() = (hang.toLong() * repetitions + rest.toLong() * (repetitions - 1)) * sets +
-        setRest.toLong() * (sets - 1)
-    val holdCount get() = sets * repetitions
+    fun restAfter(rep: Int) = restOverrides[rep] ?: rest
+    val duration get() = hang.toLong() * repetitions + rest.toLong() * (repetitions - 1) +
+        restOverrides.values.sumOf { it.toLong() - rest }
+
     fun issue(): String? = when {
         !gripsAllow(grip, fingers, technique) -> "Choose a finger combination that fits this grip and technique."
         !weight.isFinite() || abs(weight) > MAX_WEIGHT_KG -> "Enter a weight from −200 to 200 kg."
         hang !in HANG_RANGE -> "Enter a hang time from 1 to 600 seconds."
         warmUp !in PREPARATION_REST_RANGE -> "Enter a warm-up time from 0 to 1800 seconds."
-        rest !in PREPARATION_REST_RANGE || setRest !in PREPARATION_REST_RANGE -> "Enter rest times from 0 to 1800 seconds."
-        repetitions !in REPETITION_RANGE || sets !in SET_RANGE -> "Enter 1–50 repetitions and 1–20 sets."
+        rest !in PREPARATION_REST_RANGE || restOverrides.any { (rep, seconds) ->
+            rep !in 1 until repetitions || seconds !in PREPARATION_REST_RANGE
+        } -> "Enter rest times from 0 to 1800 seconds."
+        repetitions !in REPETITION_RANGE -> "Enter 1–1000 repetitions."
         else -> null
     }
 }
@@ -134,15 +135,15 @@ internal data class Plan(val id: String = newId(), val name: String, val exercis
 
     companion object {
         fun example() = Plan(name = "Example workout", exercises = listOf(
-            Exercise(hang = 5, rest = 5, repetitions = 2, sets = 1),
-            Exercise(grip = Grip.OUTER_30, hang = 5, rest = 5, repetitions = 2, sets = 1),
+            Exercise(hang = 5, rest = 5, repetitions = 2),
+            Exercise(grip = Grip.OUTER_30, hang = 5, rest = 5, repetitions = 2),
         ))
     }
 }
 
 internal enum class Outcome(val label: String) { COMPLETE("Completed"), SKIPPED("Skipped"), ABORTED("Interrupted") }
 internal data class Interval(
-    val exercise: Int, val set: Int, val repetition: Int, val millis: Long, val outcome: Outcome,
+    val exercise: Int, val repetition: Int, val millis: Long, val outcome: Outcome,
 )
 internal data class Session(
     val id: String, val plan: Plan, val startedAt: Long, val elapsed: Long,
@@ -198,7 +199,7 @@ internal fun mergeBackup(current: Library, backup: Backup, replace: Boolean): Me
 }
 
 internal object TrainingJson {
-    private const val VERSION = 1
+    private const val VERSION = 2
     const val MAX_BYTES = 16 * 1024 * 1024
 
     fun encodePlan(plan: Plan) = envelope("plan").put("plan", planObject(plan)).toString(2)
@@ -215,7 +216,7 @@ internal object TrainingJson {
     fun decodeBackup(text: String): Backup {
         val json = read(text)
         return when (json.string("kind")) {
-            "plan" -> Backup(listOf(plan(json.getJSONObject("plan"))), emptyList(), true)
+            "plan" -> Backup(listOf(plan(json.getJSONObject("plan"), json.legacy)), emptyList(), true)
             "backup" -> Backup(plans(json), history(json), false)
             else -> error("Unknown export type.")
         }
@@ -228,27 +229,28 @@ internal object TrainingJson {
         val history = history(json)
         return Library(plans, history, json.get("lastPlan").let {
             if (it == JSONObject.NULL) null else json.id("lastPlan").takeIf { id -> plans.any { p -> p.id == id } }
-        }, json.optJSONObject("ongoing")?.let(::session))
+        }, json.optJSONObject("ongoing")?.let { session(it, json.legacy) })
     }
 
     private fun read(text: String): JSONObject {
         val input = org.json.JSONTokener(text)
         val root = input.nextValue() as? JSONObject ?: error("Expected a JSON object.")
         require(input.nextClean() == 0.toChar())
-        require(root.int("formatVersion") == VERSION) { "Unsupported file version." }
+        require(root.int("formatVersion") in 1..VERSION) { "Unsupported file version." }
         return root
     }
 
     private fun envelope(kind: String) = JSONObject().put("formatVersion", VERSION).put("kind", kind)
 
-    private fun plans(json: JSONObject) = json.list("plans", 10000) { plan(it) }.unique(Plan::id)
-    private fun history(json: JSONObject) = json.list("history", 50000, ::session).unique(Session::id)
+    private val JSONObject.legacy get() = int("formatVersion") == 1
+    private fun plans(json: JSONObject) = json.list("plans", 10000) { plan(it, json.legacy) }.unique(Plan::id)
+    private fun history(json: JSONObject) = json.list("history", 50000) { session(it, json.legacy) }.unique(Session::id)
 
     private fun planObject(plan: Plan) = JSONObject().put("id", plan.id).put("name", plan.name)
         .put("exercises", array(plan.exercises, ::exerciseObject))
 
-    private fun plan(json: JSONObject, keepRecordedGrips: Boolean = false): Plan {
-        val plan = Plan(json.id("id"), json.string("name"), json.list("exercises", MAX_EXERCISES, ::exercise))
+    private fun plan(json: JSONObject, legacy: Boolean, keepRecordedGrips: Boolean = false): Plan {
+        val plan = Plan(json.id("id"), json.string("name"), json.list("exercises", MAX_EXERCISES) { exercise(it, legacy) })
         require(plan.issue(allowLegacyDuration = true) == null)
         if (keepRecordedGrips || plan.exercises.none { it.grip.inset }) return plan
         return plan.copy(exercises = plan.exercises.map { it.copy(grip = it.grip.trainingGrip) })
@@ -257,36 +259,66 @@ internal object TrainingJson {
     private fun exerciseObject(item: Exercise) = JSONObject().put("grip", item.grip.name)
         .put("fingers", item.fingers).put("technique", item.technique.name).put("weight", item.weight)
         .put("hang", item.hang).put("rest", item.rest).put("repetitions", item.repetitions)
-        .put("sets", item.sets).put("setRest", item.setRest).put("warmUp", item.warmUp)
+        .put("warmUp", item.warmUp).apply {
+            if (item.restOverrides.isNotEmpty()) put("restOverrides", array(item.restOverrides.entries.toList()) {
+                JSONObject().put("after", it.key).put("seconds", it.value)
+            })
+        }
 
-    private fun exercise(json: JSONObject) = Exercise(
-        Grip.valueOf(json.string("grip")), json.int("fingers"), Technique.valueOf(json.string("technique")),
-        json.number("weight").toDouble(), json.int("hang"), json.int("rest"), json.int("repetitions"),
-        json.int("sets"), json.int("setRest"), warmUp = if (json.has("warmUp")) json.int("warmUp") else 0,
-    )
+    private fun exercise(json: JSONObject, legacy: Boolean): Exercise {
+        val reps = json.int("repetitions")
+        val rest = json.int("rest")
+        val groups = if (legacy) json.int("sets").also { require(it in 1..20 && reps in 1..50) } else 1
+        val pauses = when {
+            legacy -> {
+                val gap = json.int("setRest").also { require(it in PREPARATION_REST_RANGE) }
+                if (gap == rest) emptyMap() else (1 until groups).associate { it * reps to gap }
+            }
+            json.has("restOverrides") -> json.list("restOverrides", REPETITION_RANGE.last) {
+                it.int("after") to it.int("seconds")
+            }.unique { it.first }.toMap()
+            else -> emptyMap()
+        }
+        return Exercise(
+            Grip.valueOf(json.string("grip")), json.int("fingers"), Technique.valueOf(json.string("technique")),
+            json.number("weight").toDouble(), json.int("hang"), rest, reps * groups,
+            restOverrides = pauses, warmUp = if (json.has("warmUp")) json.int("warmUp") else 0,
+        )
+    }
 
     private fun sessionObject(session: Session) = JSONObject().put("id", session.id)
         .put("plan", planObject(session.plan)).put("startedAt", session.startedAt)
         .put("elapsed", session.elapsed).put("finished", session.finished)
         .put("intervals", array(session.intervals) { interval ->
-            JSONObject().put("exercise", interval.exercise).put("set", interval.set)
+            JSONObject().put("exercise", interval.exercise)
                 .put("repetition", interval.repetition).put("millis", interval.millis)
                 .put("outcome", interval.outcome.name)
         })
 
-    private fun session(json: JSONObject): Session {
-        val plan = plan(json.getJSONObject("plan"), keepRecordedGrips = true)
+    private fun session(json: JSONObject, legacy: Boolean): Session {
+        val source = json.getJSONObject("plan")
+        val plan = plan(source, legacy, keepRecordedGrips = true)
         val started = json.long("startedAt").also { require(it in 1..253402300799999L) }
         val elapsed = json.long("elapsed").also { require(it in 0..Long.MAX_VALUE / 50000) }
         val intervals = json.list("intervals", MAX_STEPS) {
-            val item = Interval(it.int("exercise"), it.int("set"), it.int("repetition"),
-                it.long("millis"), Outcome.valueOf(it.string("outcome")))
-            val exercise = plan.exercises.getOrNull(item.exercise) ?: error("Unknown exercise.")
-            require(item.set in 1..exercise.sets && item.repetition in 1..exercise.repetitions &&
-                item.millis in 0..exercise.hang * 1000L)
-            if (item.outcome == Outcome.COMPLETE) require(item.millis == exercise.hang * 1000L)
+            val index = it.int("exercise")
+            val exercise = plan.exercises.getOrNull(index) ?: error("Unknown exercise.")
+            var rep = it.int("repetition")
+            if (legacy) {
+                val original = source.getJSONArray("exercises").getJSONObject(index)
+                val group = it.int("set")
+                val count = original.int("repetitions")
+                require(group in 1..original.int("sets") && rep in 1..count)
+                rep += (group - 1) * count
+            }
+            val item = Interval(index, rep, it.long("millis"), Outcome.valueOf(it.string("outcome")))
+            require(rep in 1..exercise.repetitions && item.millis in 0..elapsed)
+            if (legacy) {
+                require(item.millis <= exercise.hang * 1000L)
+                if (item.outcome == Outcome.COMPLETE) require(item.millis == exercise.hang * 1000L)
+            }
             item
-        }.unique { Triple(it.exercise, it.set, it.repetition) }
+        }.unique { it.exercise to it.repetition }
         require(intervals.sumOf { it.millis } <= elapsed)
         return Session(json.id("id"), plan, started, elapsed, json.get("finished") as Boolean, intervals)
     }

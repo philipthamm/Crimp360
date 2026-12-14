@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkoutTest {
-    private val exercise = Exercise(hang = 4, rest = 2, repetitions = 2, sets = 1, warmUp = 5)
+    private val exercise = Exercise(hang = 4, rest = 2, repetitions = 2, warmUp = 5)
     private val plan = Plan(name = "Intervals", exercises = listOf(exercise))
 
     @Test
@@ -270,7 +270,7 @@ class WorkoutTest {
 
     @Test
     fun shortIntervalsCueTheirFirstSecondAsSoonAsTheyStart() {
-        val short = exercise.copy(warmUp = 3, hang = 3, rest = 2, repetitions = 2, sets = 1)
+        val short = exercise.copy(warmUp = 3, hang = 3, rest = 2, repetitions = 2)
         val workout = Workout(plan.copy(exercises = listOf(short)), 1, 0)
         val cues = mutableListOf<Int>()
         val midpoint = { fail("Midpoint shares the final countdown soon after the interval begins") }
@@ -325,5 +325,69 @@ class WorkoutTest {
         assertTrue(workout.snapshot().finished)
         assertEquals(2, workout.snapshot().skipped)
         assertEquals(0, workout.snapshot().completed)
+    }
+
+    @Test
+    fun timelineTracksThePlannedDurationAcrossPausesAndNavigation() {
+        val workout = Workout(plan, 1, 0)
+        assertEquals(5f / 15, workout.segmentEnd(0), .0001f)
+        assertEquals(9f / 15, workout.segmentEnd(1), .0001f)
+        workout.tick(5000)
+        workout.tick(5500)
+        workout.pause(6500)
+        workout.tick(9000)
+        assertEquals(6f / 15, workout.timelineProgress, .0001f)
+        workout.skipHang(9000)
+        assertEquals(9f / 15, workout.timelineProgress, .0001f)
+        workout.previous(9000)
+        assertEquals(5f / 15, workout.timelineProgress, .0001f)
+        assertEquals(.02f, turnDelta(.01f, .99f), .0001f)
+        assertEquals(-.02f, turnDelta(.99f, .01f), .0001f)
+    }
+
+    @Test
+    fun draggingChangesOnlyTheCurrentCountdownAndHistoryUsesRealTime() {
+        for (progress in listOf(0f, .75f, 1f)) {
+            val workout = Workout(plan, 1, 0)
+            workout.tick(5000)
+            workout.tick(5500)
+            workout.tick(7500)
+            workout.previewSeek(progress)
+            workout.tick(15000)
+            val left = (4000 * (1f - progress)).toLong()
+            assertEquals(left, workout.remaining)
+            assertEquals(7500L + left, workout.workoutRemaining)
+            assertEquals(7500L, workout.workoutElapsed)
+            workout.finishSeek(15000)
+            workout.tick(15000 + left.coerceAtLeast(1))
+            val session = workout.snapshot()
+            assertEquals(2000L + left, session.holdMillis)
+            val library = Library(listOf(plan), listOf(session))
+            assertEquals(library, TrainingJson.decodeLibrary(TrainingJson.encodeLibrary(library)))
+            workout.tick(15501 + left)
+            assertEquals(Phase.REST, workout.current.phase)
+            assertEquals(2000L, workout.remaining)
+            assertEquals(4, workout.exercise.hang)
+        }
+    }
+
+    @Test
+    fun cancelledDragRestoresTimeAndPausedDragDoesNotResume() {
+        val workout = Workout(plan, 1, 0)
+        workout.tick(1000)
+        workout.previewSeek(.9f)
+        workout.finishSeek(3000, cancel = true)
+        assertEquals(4000L, workout.remaining)
+        workout.pause(3000)
+        workout.previewSeek(.4f)
+        workout.finishSeek(4000)
+        workout.tick(6000)
+        assertTrue(workout.isPaused)
+        assertEquals(3000L, workout.remaining)
+        workout.resume(6000)
+        val cues = mutableListOf<Int>()
+        workout.playCountdown(cues::add)
+        workout.tick(7000, cues::add)
+        assertEquals(listOf(3, 2), cues)
     }
 }

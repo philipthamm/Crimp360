@@ -2,38 +2,35 @@ package com.philipthamm.crimp360
 
 import java.util.Locale
 import kotlin.math.min
+import kotlin.math.roundToLong
 
 private const val FINAL_COUNTDOWN_SECONDS = 3
 private const val MIDPOINT_CLEARANCE_MILLIS = (FINAL_COUNTDOWN_SECONDS + 1) * 1000L
 private const val ZERO_HOLD_MILLIS = 500L
 
 internal enum class Phase(val label: String) {
-    HOLD("Hang"), REST("Rest"), SET_REST("Set rest"),
+    HOLD("Hang"), REST("Rest"),
     TRANSITION("Next exercise"), WARM_UP("Warm-up");
 }
 
-internal data class Step(val phase: Phase, val seconds: Int, val exercise: Int, val set: Int, val repetition: Int)
+internal data class Step(val phase: Phase, val seconds: Int, val exercise: Int, val repetition: Int)
 
 internal fun Plan.steps(): List<Step> = buildList {
     exercises.forEachIndexed { index, exercise ->
         val preparation = if (index == 0 || exercise.warmUp > 0) Phase.WARM_UP else Phase.TRANSITION
-        add(Step(preparation, exercise.preparationSeconds(first = index == 0), index, 1, 1))
-        for (set in 1..exercise.sets) {
-            for (rep in 1..exercise.repetitions) {
-                add(Step(Phase.HOLD, exercise.hang, index, set, rep))
-                if (rep < exercise.repetitions && exercise.rest > 0) {
-                    add(Step(Phase.REST, exercise.rest, index, set, rep + 1))
-                }
-            }
-            if (set < exercise.sets && exercise.setRest > 0) {
-                add(Step(Phase.SET_REST, exercise.setRest, index, set + 1, 1))
+        add(Step(preparation, exercise.preparationSeconds(first = index == 0), index, 1))
+        for (rep in 1..exercise.repetitions) {
+            add(Step(Phase.HOLD, exercise.hang, index, rep))
+            val rest = exercise.restAfter(rep)
+            if (rep < exercise.repetitions && rest > 0) {
+                add(Step(Phase.REST, rest, index, rep + 1))
             }
         }
     }
 }
 
 internal class Workout(val plan: Plan, private val started: Long, now: Long) {
-    private val steps = plan.steps()
+    val steps = plan.steps()
     private val timeAfterStep = LongArray(steps.size + 1).apply {
         for (i in steps.indices.reversed()) {
             val step = steps[i]
@@ -47,7 +44,10 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     private var elapsed = 0L
     private var zeroTime = 0L
     private var lastTime = now
+    // Seeking moves the cursor, never the actual time recorded in history.
     private var phaseMillis = 0L
+    private var cursor = 0L
+    private var preview: Long? = null
     private var leadIn: Long? = null
     private var zeroRemaining = 0L
     private var lastCue: Int? = null
@@ -62,14 +62,14 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     val current get() = steps[index]
     val exercise get() = plan.exercises[current.exercise]
-    val remaining get() = leadIn ?: (current.seconds * 1000L - phaseMillis)
+    val remaining get() = preview ?: leadIn ?: (current.seconds * 1000L - cursor)
     val workoutElapsed get() = elapsed + zeroTime
     val workoutRemaining: Long
         get() {
             if (finished) return 0L
             val later = timeAfterStep[index + 1]
             val zeroHold = if (zeroRemaining > 0) zeroRemaining else ZERO_HOLD_MILLIS
-            val pendingHang = if (leadIn != null) current.seconds * 1000L - phaseMillis + ZERO_HOLD_MILLIS else 0L
+            val pendingHang = if (leadIn != null) current.seconds * 1000L - cursor + ZERO_HOLD_MILLIS else 0L
             return remaining + zeroHold + pendingHang + later
         }
     private val timerMillis get() = (if (leadIn == null) current.seconds else PREP_SECONDS) * 1000L
@@ -81,6 +81,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     }
     val boardInstruction get() = "Flip to ${exercise.grip.position.label.lowercase(Locale.ROOT)}"
     val needsBoard get() = board == null
+    val isSetup get() = (needsBoard || adjustingBoard) && (current.phase != Phase.WARM_UP || exercise.warmUp == 0)
     val adjustingBoard get() = board != null && board != exercise.grip.position
     val isPaused get() = paused
     val isHolding get() = current.phase == Phase.HOLD && leadIn == null && zeroRemaining == 0L
@@ -88,12 +89,42 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     val totalHolds get() = holdIndices.size
     val canBack get() = index > 0
     val canSkip get() = !needsBoard && holdIndices.any { it >= index }
-    val progress get() = if (finished && !aborted) 100 else index * 100 / steps.size
+    private val starts = LongArray(steps.size + 1).apply {
+        for (i in steps.indices) this[i + 1] = this[i] + steps[i].seconds * 1000L
+    }
+    fun segmentEnd(i: Int) = starts[i + 1].toFloat() / starts.last()
+    val timelineProgress: Float get() {
+        if (finished && !aborted) return 1f
+        val position = if (leadIn == null) timerMillis - remaining else cursor
+        return (starts[index] + position).toFloat() / starts.last()
+    }
+
+    val canSeek get() = !finished && zeroRemaining == 0L
+    val seeking get() = preview != null
+
+    fun previewSeek(progress: Float) {
+        if (canSeek) preview = ((1.0 - progress.coerceIn(0f, 1f)) * timerMillis).roundToLong()
+    }
+
+    fun finishSeek(now: Long, cancel: Boolean = false) {
+        val target = preview ?: return
+        preview = null
+        lastTime = now
+        if (cancel) return
+        lastCue = null
+        if (leadIn != null) {
+            leadIn = target
+            leadInMidpointPlayed = target <= timerMillis / 2
+        } else {
+            cursor = timerMillis - target
+            phaseMidpointPlayed = target <= timerMillis / 2
+        }
+    }
 
     fun tick(now: Long, cue: (Int) -> Unit = {}, midpoint: () -> Unit = {}) {
         val delta = (now - lastTime).coerceAtLeast(0)
         lastTime = now
-        if (finished || paused || delta == 0L) return
+        if (finished || paused || seeking || delta == 0L) return
         if (zeroRemaining > 0) {
             if (lastCue != 0) {
                 playCountdown(cue)
@@ -133,7 +164,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     }
 
     fun playCountdown(cue: (Int) -> Unit) {
-        if (finished || paused) return
+        if (finished || paused || seeking) return
         val seconds = remaining.secondsUp()
         if (seconds in 0..FINAL_COUNTDOWN_SECONDS && seconds != lastCue) {
             lastCue = seconds
@@ -143,10 +174,12 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     fun pause(now: Long, interrupted: Boolean = false) {
         if (finished) return
+        finishSeek(now, cancel = true)
         if (!paused && zeroRemaining == 0L) consumeTime((now - lastTime).coerceAtLeast(0))
         if (interrupted && isHolding) {
             if (phaseMillis > 0) record(index, Outcome.ABORTED, phaseMillis)
             phaseMillis = 0
+            cursor = 0
             phaseMidpointPlayed = false
         }
         lastTime = now
@@ -213,6 +246,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     private fun move(target: Int) {
         phaseMillis = 0
+        cursor = 0
         leadIn = null
         zeroRemaining = 0
         lastCue = null
@@ -234,7 +268,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
 
     private fun interval(index: Int, outcome: Outcome, millis: Long): Interval {
         val step = steps[index]
-        return Interval(step.exercise, step.set, step.repetition, millis, outcome)
+        return Interval(step.exercise, step.repetition, millis, outcome)
     }
 
     private fun record(index: Int, outcome: Outcome, millis: Long) {
@@ -247,9 +281,18 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     private fun consumeTime(delta: Long) {
         val used = min(remaining, delta)
         val countdown = leadIn
-        if (countdown == null) phaseMillis += used else leadIn = countdown - used
+        if (countdown == null) {
+            phaseMillis += used
+            cursor += used
+        } else leadIn = countdown - used
         elapsed += used
     }
 }
 
 internal fun Long.secondsUp() = ((this + 999) / 1000).toInt()
+
+// Take the shortest path across the angular seam, including at the top of the ring.
+internal fun turnDelta(turn: Float, previous: Float): Float {
+    val delta = turn - previous
+    return delta - kotlin.math.round(delta)
+}

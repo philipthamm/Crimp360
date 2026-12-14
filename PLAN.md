@@ -35,7 +35,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 - List existing training plans and let users create, name, duplicate, edit, and delete them. Put Import and New plan icons in the toolbar. Open the editor from the plan row or from Edit in the pencil button's actions menu.
 - A plan consists of an ordered list of exercises. Use a checkmark to save and a plus to add an exercise. Open the exercise editor from the row or Edit in the pencil menu. Offer reorder, duplicate, and delete in the same menu.
-- Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in whole kg (0 means body weight, with optional negative values for assistance), optional warm-up, hang duration, rest duration, repetitions, sets, and rest between sets. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
+- Each exercise specifies the pocket type or depth, active fingers (thumb, index, middle, ring, and little finger), grip technique (such as open hand, half crimp, or full crimp), added weight in whole kg (0 means body weight, with optional negative values for assistance), optional warm-up, hang duration, rest duration, and repetitions. Convert older plans to continuous repetitions and retain custom breaks. Both hands share all grip and finger settings. Version 1 supports only symmetrical two-handed exercises.
 - Let users select the pocket type or depth once, either on the 3D model or from a compact selector. Let users select the finger combination and grip technique once as well. Highlight the matching grips and show changes immediately on the model. In new exercises, selecting a two-finger pocket preselects the index and middle fingers on deep edges and the middle and ring fingers on short edges.
 - Detect invalid combinations and time values. Display only anatomically plausible finger combinations. Calculate the total duration before the workout starts. Edit numeric values directly in the form with keyboard-free number spinners and apply exercise changes with a checkmark. Preserve existing fractional weights until the weight spinner is adjusted.
 - Include at least one editable example plan to demonstrate the app. The example is not an individualized training recommendation.
@@ -44,8 +44,8 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 ### Guided Workout
 
 - Let users choose and start a plan. Use the first exercise's configured warm-up for board setup, or 20 seconds if the plan has no initial warm-up. Start the first hang automatically when this countdown ends. Run subsequent warm-ups, hangs, rests, and transitions automatically.
-- Show the current phase and remaining time directly below the visible board, with the time and phase progress in a large tappable ring. Name the required position above the ring during initial board setup. Show sets, repetitions and completed hangs in smaller rings. Use small, muted elapsed and remaining workout times beside the playback controls. Include setup, warm-ups, rests, hangs and timed transitions. Place the values below the edge, finger, technique and load icons, with full values available on tap.
-- Use a red timer ring for active hangs, gray during board setup, and the orange accent for rest and pause.
+- Show the current phase and remaining time directly below the visible board, with the time and phase progress in a large tappable ring. Name the required position above the ring during initial board setup. Show repetitions and completed hangs in two centered rings. Drag the endpoint of the main ring to change the current countdown without altering the plan or recorded time. Use small, muted elapsed and remaining workout times beside the playback controls. Include setup, warm-ups, rests, hangs and timed transitions. Place the values below the edge, finger, technique and load icons, with full values available on tap.
+- Use a red timer ring for active hangs, gray during board setup, and the orange accent for warm-up, rest and pause. Show the planned sequence as a duration-proportional orange and red timeline and dim the elapsed portion.
 - During rest, show the next grip and any required board adjustment.
 - Play full, gently fading 500 ms cues at three, two and one seconds and a higher one-second cue at zero. Give the countdown priority over the midpoint cue, including at the start of short intervals. Play three short, bright tones at the midpoint when the final countdown is more than one second away or the timer has no final countdown cues. Hold the display at zero for 500 ms, then start the next phase while the cue fades. Run cue playback independently of the timer. Include the shared warm-up in recorded training time and exclude the zero hold. Let users mute the tones. Vibration is optional.
 - Support pause and resume, previous and next step, and skipping. Place a circular Stop button at the top left with a burgundy square with softly rounded corners. End the workout on one tap. Keep the timer, 3D view, and progress consistent across navigation actions.
@@ -62,7 +62,7 @@ Develop **Crimp360**, a standalone Android app for guided hangboard training. Th
 
 ### Settings and Updates
 
-- Match the appearance and behavior of the Settings and GitHub icons to NetworkCheck.
+- Use the NetworkCheck style for Settings and GitHub. Open About Crimp360 from the GitHub icon with version, author, license and repository link. Use shared dark dialogs with icons for app-owned prompts and menus.
 - Give each Settings menu item a leading icon that matches its action.
 - Show the current app version. Support launch checks, an update indicator on the GitHub icon, manual checks, and configurable automatic background updates over unmetered Wi-Fi.
 - Verify the APK checksum and signing certificate before installing it. Ask for the install permission or confirmation when Android requires it. Defer background updates during workouts.
@@ -111,7 +111,7 @@ Work through the following tasks in order. Update each checkbox after completing
 ### 3 – Training Plans
 
 - [x] Implement local storage and management of training plans.
-- [x] Build an editor for exercise order, durations, repetitions, sets, and added weight.
+- [x] Build an editor for exercise order, durations, repetitions, and added weight.
 - [x] Provide simple shared controls for pocket type or depth, finger combination, and grip technique. Apply the selections automatically to both hands and update the 3D preview.
 - [x] Add a preview, input validation, duration calculation, and an example plan.
 

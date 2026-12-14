@@ -103,7 +103,7 @@ internal fun MainActivity.showDetails(session: Session) {
                     addView(text("No hangs logged", 14f, MUTED).apply { padding(0, 4) })
                 } else for (item in intervals) {
                     val duration = if (item.millis > 0) " · ${item.millis / 1000.0}s" else ""
-                    addView(text("Set ${item.set} · Rep ${item.repetition} · ${item.outcome.label}$duration", 14f, MUTED)
+                    addView(text("Rep ${item.repetition} · ${item.outcome.label}$duration", 14f, MUTED)
                         .apply { padding(0, 4) })
                 }
             }
