@@ -11,7 +11,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-internal const val HANG_RED = 0xffff646e.toInt()
+internal const val HANG_RED = 0xffff3048.toInt()
 
 @SuppressLint("ViewConstructor")
 internal class WorkoutTimeline(context: Context, private val workout: Workout) : View(context) {
