@@ -103,7 +103,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (displayedBoard) board.setActive(true)
+        if (displayedBoard) {
+            val home = screen == Screen.HOME
+            if (home) board.show(Position.SHORT, home = true)
+            board.setActive(true, playHomeIntro = home)
+        }
         if (workout == null) AppUpdates.resumeAfterPermission(this)
         workoutScreen?.resumeTicks()
     }

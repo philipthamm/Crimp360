@@ -5,6 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BoardAdjustment } from './board-motion.mjs';
+import { homeIntroPose } from './home-intro.mjs';
 import { cameraTravelSeconds, GripShowcase, WorkoutGripPreview } from './grip-showcase.mjs';
 
 const background = 0x101719;
@@ -129,6 +130,7 @@ if (renderer) {
   let clipBoardY;
   let clipEndpointSum;
   let showcase;
+  let introElapsed;
   const workoutPreview = new WorkoutGripPreview();
   let resumeShowcase = false;
   let pulseTime = 0;
@@ -158,6 +160,7 @@ if (renderer) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   controls.addEventListener('start', () => {
+    introElapsed = undefined;
     cameraGoal = undefined;
     interaction = true;
     workoutPreview.reset();
@@ -199,7 +202,7 @@ if (renderer) {
   window.addEventListener('resize', resize);
   resize();
 
-  function frame(pose, travel = 0, immediate = false) {
+  function frame(pose, travel = 0, immediate = false, pullback = 0) {
     const preview = pose.preview;
     const width = pose.grip ? Math.max(0.24, pose.grip.x * 2 + 0.19) : 0.50;
     const field = 2 * Math.tan(Math.PI * 35 / 360);
@@ -215,6 +218,12 @@ if (renderer) {
       const distance = Math.max(pose.workout ? 0.20 : 0.15, 0.123 / (field * Math.min(1, camera.aspect)));
       target.copy(focusGrip(preview, face));
       position.copy(board.localToWorld(new Vector3(preview.offset, 0.014 * face, (0.019 + distance) * face)));
+    }
+    if (pullback > 0) {
+      // Start at up to twice the overview distance, within the orbit controls' range.
+      const distance = position.distanceTo(target);
+      const farScale = MathUtils.clamp(controls.maxDistance / distance, 1, 2);
+      position.sub(target).multiplyScalar(MathUtils.lerp(1, farScale, pullback)).add(target);
     }
     if (immediate) {
       camera.position.copy(position);
@@ -338,11 +347,15 @@ if (renderer) {
     }
   }
 
-  function moveModel(pose, now, delta, reduce) {
+  function moveModel(pose, now, delta, reduce, introYaw) {
     const rotation = model.rotation;
     const previousX = rotation.x;
     const previousY = rotation.y;
-    if (!interaction && now >= resumeMotionAt) {
+    if (introYaw !== undefined) {
+      rotation.x = 0;
+      rotation.y = introYaw;
+      homeYawRate = 0;
+    } else if (!interaction && now >= resumeMotionAt) {
       const animate = !reduce;
       if (animate && pose.grip) sway += delta;
       const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * (pose.workout ? 0.37 : 0.15) : 0;
@@ -414,8 +427,14 @@ if (renderer) {
       const automatic = !interaction && now >= resumeMotionAt;
       updateCallout = automatic;
       const reduce = requested.reducedMotion || reducedMotion.matches;
-      if (!requested.home || reduce) showcase = undefined;
-      let pose = requested.home && !reduce ? homePose(delta, automatic) : requested;
+      const skipIntro = requested.home && reduce && introElapsed !== undefined;
+      if (!requested.home || reduce) {
+        showcase = undefined;
+        introElapsed = undefined;
+      }
+      const intro = introElapsed === undefined ? undefined : homeIntroPose(introElapsed);
+      if (intro) introElapsed = intro.finished ? undefined : introElapsed + motionDelta;
+      let pose = requested.home && !reduce ? homePose(delta, automatic && !intro) : requested;
       const previewKey = pose.workout && automatic && !reduce && pose.grip ? pose.previewPhase : undefined;
       adjustment.update(pose.home && !automatic ? 0 : delta, pose.deep, pose.loopAdjustment ?? false, reduce,
         workoutPreview.holdsBoard(previewKey));
@@ -432,9 +451,13 @@ if (renderer) {
         workoutPreview.update(delta, previewKey, pose, ready);
         if (workoutPreview.preview) pose = { ...pose, preview: workoutPreview.preview };
       }
-      ambient = moveModel(pose, now, motionDelta, reduce);
+      ambient = moveModel(pose, now, motionDelta, reduce, intro?.yaw);
 
-      if (pose.workout !== lastPose?.workout) fitViewport(pose, pose.workout);
+      if (intro || skipIntro) {
+        if (pose.workout !== lastPose?.workout) fitViewport(pose);
+        frame(pose, 0, true, intro?.pullback);
+        dirty = true;
+      } else if (pose.workout !== lastPose?.workout) fitViewport(pose, pose.workout);
       else if (automatic && (pose.preview !== lastPose?.preview || pose.home && resumeShowcase)) {
         frame(pose, reduce ? 0 : cameraTravelSeconds, reduce);
         resumeShowcase = false;
@@ -484,7 +507,14 @@ if (renderer) {
   }
 
   renderer.setAnimationLoop(render);
-  window.setBoardViewerActive = active => {
+  window.setBoardViewerActive = (active, playHomeIntro) => {
+    if (active && playHomeIntro && requested.home) {
+      introElapsed = 0;
+      showcase?.overview();
+      resumeShowcase = false;
+      resumeMotionAt = 0;
+    }
+    if (!active) introElapsed = undefined;
     if (active) {
       time = performance.now();
       dirty = true;

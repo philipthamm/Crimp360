@@ -15,6 +15,7 @@ import java.io.ByteArrayInputStream
 internal class BoardView(context: Context) : WebView(context) {
     private var ready = false
     private var active = true
+    private var playHomeIntro = false
     private var lastPosition = Position.SHORT
     private var lastExercise: Exercise? = null
     private var lastHome = false
@@ -103,9 +104,10 @@ internal class BoardView(context: Context) : WebView(context) {
     private fun gripPose(grip: Grip) = JSONObject()
         .put("x", grip.xMillimeters / 1000.0).put("label", grip.title)
 
-    fun setActive(active: Boolean) {
-        if (this.active == active) return
+    fun setActive(active: Boolean, playHomeIntro: Boolean = false) {
+        if (this.active == active && !playHomeIntro) return
         this.active = active
+        this.playHomeIntro = active && playHomeIntro
         applyActivity()
     }
 
@@ -122,7 +124,8 @@ internal class BoardView(context: Context) : WebView(context) {
     private fun applyActivity() {
         if (!ready) return
         if (active) onResume()
-        evaluateJavascript("window.setBoardViewerActive?.($active)", null)
+        evaluateJavascript("window.setBoardViewerActive?.($active, $playHomeIntro)", null)
+        playHomeIntro = false
         if (!active) onPause()
     }
 
