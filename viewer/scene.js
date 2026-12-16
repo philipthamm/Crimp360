@@ -5,7 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BoardAdjustment } from './board-motion.mjs';
-import { homeIntroPose } from './home-intro.mjs';
+import { homeIntroPose, homeOverviewYawRate } from './home-intro.mjs';
 import { cameraTravelSeconds, GripShowcase, WorkoutGripPreview } from './grip-showcase.mjs';
 
 const background = 0x101719;
@@ -153,7 +153,7 @@ if (renderer) {
   let interaction = false;
   let resumeMotionAt = 0;
   let sway = 0;
-  let homeYawRate = 0.13;
+  let homeYawRate = homeOverviewYawRate;
   let lastFrame = 0;
   let time = performance.now();
   let dirty = true;
@@ -354,7 +354,7 @@ if (renderer) {
     if (introYaw !== undefined) {
       rotation.x = 0;
       rotation.y = introYaw;
-      homeYawRate = 0;
+      homeYawRate = homeOverviewYawRate;
     } else if (!interaction && now >= resumeMotionAt) {
       const animate = !reduce;
       if (animate && pose.grip) sway += delta;
@@ -363,7 +363,7 @@ if (renderer) {
       const smoothing = 1 - Math.exp(-delta * 5);
       rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
       const direction = MathUtils.euclideanModulo(yaw - rotation.y + Math.PI, 2 * Math.PI) - Math.PI;
-      homeYawRate = MathUtils.lerp(homeYawRate, pose.preview ? 0.075 : 0.13, smoothing);
+      homeYawRate = MathUtils.lerp(homeYawRate, pose.preview ? 0.075 : homeOverviewYawRate, smoothing);
       const angle = animate && pose.home ? delta * homeYawRate : direction * smoothing;
       rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
     }

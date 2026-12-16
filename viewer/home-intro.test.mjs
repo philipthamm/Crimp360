@@ -1,14 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { homeIntroPose, introTurnSeconds, introZoomSeconds } from './home-intro.mjs';
+import { homeIntroPose, homeOverviewYawRate, introSeconds, introZoomSeconds } from './home-intro.mjs';
 
-test('the intro zooms to overview size before rotating the board once', () => {
-  assert.deepEqual(homeIntroPose(0), { pullback: 1, yaw: 0, finished: false });
-  assert.deepEqual(homeIntroPose(introZoomSeconds), { pullback: 0, yaw: 0, finished: false });
-  const turning = homeIntroPose(introZoomSeconds + introTurnSeconds / 2);
-  assert.equal(turning.pullback, 0);
-  assert.ok(Math.abs(turning.yaw - Math.PI) < 1e-9);
-  assert.equal(turning.finished, false);
-  assert.deepEqual(homeIntroPose(introZoomSeconds + introTurnSeconds),
-    { pullback: 0, yaw: Math.PI * 2, finished: true });
+test('the board starts at 15 degrees and turns while zooming in', () => {
+  const start = homeIntroPose(0);
+  assert.equal(start.pullback, 1);
+  assert.ok(Math.abs(start.yaw - Math.PI / 12) < 1e-9);
+
+  const zooming = homeIntroPose(introZoomSeconds / 2);
+  assert.ok(zooming.pullback > 0 && zooming.pullback < 1);
+  assert.ok(zooming.yaw > start.yaw);
+  assert.equal(zooming.finished, false);
+  assert.equal(homeIntroPose(introZoomSeconds).pullback, 0);
+});
+
+test('the intro completes one turn and matches the overview rotation speed', () => {
+  const end = homeIntroPose(introSeconds);
+  assert.equal(end.finished, true);
+  assert.ok(Math.abs(end.yaw - homeIntroPose(0).yaw - 2 * Math.PI) < 1e-9);
+
+  const interval = 0.00001;
+  const preceding = homeIntroPose(introSeconds - interval);
+  assert.equal(preceding.finished, false);
+  const endSpeed = (end.yaw - preceding.yaw) / interval;
+  assert.ok(Math.abs(endSpeed - homeOverviewYawRate) < 0.001);
 });
