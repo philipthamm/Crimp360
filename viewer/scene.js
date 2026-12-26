@@ -45,6 +45,7 @@ const cordMotion = {
 const highlight = {
   gripBounds: { value: new Vector4() },
   gripFace: { value: 1 },
+  pocket: { value: 0 },
   gripGlow: { value: 0 },
   gripTint: { value: gripGold.clone() },
   gripPulse: { value: 1 },
@@ -63,7 +64,7 @@ function colorGripSurfaces(board) {
           varying vec3 vGripPosition;
           varying float vGripNormalZ;
           uniform vec4 gripBounds;
-          uniform float gripFace, gripGlow, gripPulse;
+          uniform float gripFace, gripGlow, gripPulse, pocket;
           uniform vec3 gripTint;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float x = abs(vGripPosition.x);
@@ -73,7 +74,16 @@ function colorGripSurfaces(board) {
                        * step(gripBounds.z, y) * step(y, gripBounds.w);
           float facing = step(-0.15, vGripNormalZ * gripFace) * step(-0.004, z);
           float recess = facing * (1.0 - smoothstep(0.027, 0.029, z));
-          float gripMask = gripGlow * gripPulse * inside * recess;
+          // The pocket has a rounded lip and near-vertical walls. Its capsule in
+          // board space covers the walls and the inset regardless of their normals.
+          float lip = 0.0068;
+          float lipDepth = clamp(lip - (0.030 - z), 0.0, lip);
+          float radius = 0.011 + lip - sqrt(lip * lip - lipDepth * lipDepth);
+          float pocketY = gripFace > 0.0 ? 0.003 : 0.006;
+          vec2 offset = vec2(max(abs(x - 0.072) - 0.0115, 0.0), y - pocketY);
+          float pocketMask = (1.0 - smoothstep(radius + 0.0005, radius + 0.0015, length(offset)))
+                           * step(-0.001, z) * (1.0 - smoothstep(0.029, 0.030, z));
+          float gripMask = gripGlow * gripPulse * mix(inside * recess, pocketMask, pocket);
           vec3 tintedGrain = diffuseColor.rgb * (0.66 + 1.2 * gripTint) + 0.23 * gripTint;
           diffuseColor.rgb = mix(diffuseColor.rgb, tintedGrain, gripMask);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -327,6 +337,7 @@ if (renderer) {
             : grip.x < 0.10 ? [0.048, 0.098] : [0.100, 0.184];
           highlight.gripBounds.value.set(left, right, pose.deep ? -0.007 : -0.010, pose.deep ? 0.021 : 0.018);
           highlight.gripFace.value = pose.deep ? -1 : 1;
+          highlight.pocket.value = grip.x >= 0.04 && grip.x < 0.10 ? 1 : 0;
         }
       }
     }

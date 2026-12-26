@@ -1,12 +1,17 @@
 package com.philipthamm.crimp360
 
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -14,6 +19,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -103,7 +109,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     private var lastStep: Step? = null
     private var displayedExercise: Exercise? = null
     private var propertyPopup: PopupWindow? = null
-    private val phase = host.text("", 18f, PAPER, bold = true).apply {
+    private val phase = FlipInstruction(host, 18f, PAPER, bold = true).apply {
         gravity = Gravity.CENTER
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
@@ -134,7 +140,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
             control { workout.finishSeek(host.now, cancel) }
         })
     }
-    private val position = host.text("", 14f, MUTED).apply { gravity = Gravity.CENTER }
+    private val position = FlipInstruction(host, 14f, MUTED)
     val model = FrameLayout(host).apply {
         host.attachBoard(this)
     }
@@ -143,7 +149,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     }
     val topControls = host.line().apply {
         setPadding(host.dp(12), host.dp(4), host.dp(12), 0)
-        addView(host.roundIconButton(R.drawable.ic_stop, "End workout", 0xffae415d.toInt(), host::endWorkout))
+        addView(host.roundIconButton(R.drawable.ic_stop, "End workout", 0xffd77e7e.toInt(), host::endWorkout))
         addView(properties, LinearLayout.LayoutParams(0, -2, 1f))
     }
     private val reps = WorkoutCounter(host, "Reps", 0xffe0b2f3.toInt())
@@ -275,6 +281,8 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         workout.finishSeek(host.now, cancel = true)
         handler.removeCallbacks(beat)
         propertyPopup?.dismiss()
+        phase.shimmer(false)
+        position.shimmer(false)
     }
 
     private fun togglePause() =
@@ -287,24 +295,39 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         val needsBoard = workout.needsBoard
         val adjustingBoard = workout.adjustingBoard
         val hanging = workout.isHolding && !workout.isPaused
-        phase.setIfChanged(if (workout.isPaused) "Paused" else workout.displayedPhase)
+        val paused = workout.isPaused
+        val flipNeeded = needsBoard || adjustingBoard
+        val warmUp = step.phase == Phase.WARM_UP
+        val instruction = workout.boardInstruction
+        val headline = if (paused && !warmUp) "Paused" else workout.displayedPhase
+        val mainInstruction = headline == instruction
+        val detail = when {
+            paused && warmUp -> "Paused"
+            flipNeeded && !mainInstruction -> instruction
+            else -> ""
+        }
+        phase.setIfChanged(headline)
+        phase.shimmer(mainInstruction && flipNeeded && !paused)
+        position.visibility = if (detail.isEmpty()) View.GONE else View.VISIBLE
+        position.setIfChanged(detail)
+        position.shimmer(detail == instruction && !paused)
         val time = clock(workout.remaining.secondsUp().toLong())
         val elapsed = clock(workout.workoutElapsed / 1000)
         val remaining = clock(workout.workoutRemaining.secondsUp().toLong())
         elapsedTime.setIfChanged(elapsed)
         elapsedTime.describeIfChanged("Elapsed workout time, $elapsed")
         remainingTime.setIfChanged(remaining)
+        remainingTime.setColorIfChanged(if (paused) 0xffa4acab.toInt() else MUTED)
         remainingTime.describeIfChanged("Remaining workout time, $remaining")
         val action = if (workout.isPaused) "Resume workout" else "Pause workout"
         timer.setIfChanged(time)
+        timer.setColorIfChanged(if (paused) 0xffbdc7c4.toInt() else PAPER)
         countdown.describeIfChanged("$action, $time remaining")
         phaseRing.update(workout.phaseProgress, when {
             workout.isSetup -> 0xffadb3b3.toInt()
             hanging -> HANG_RED
             else -> host.accentColor
         })
-        position.visibility = if (adjustingBoard) View.VISIBLE else View.GONE
-        position.setIfChanged(workout.boardInstruction)
         if (displayedExercise != exercise) {
             displayedExercise = exercise
             propertyPopup?.dismiss()
@@ -368,6 +391,60 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
 
     private fun TextView.setIfChanged(value: String) {
         if (text.toString() != value) text = value
+    }
+
+    private fun TextView.setColorIfChanged(color: Int) {
+        if (currentTextColor != color) setTextColor(color)
+    }
+}
+
+@SuppressLint("ViewConstructor")
+private class FlipInstruction(
+    context: Context, size: Float, color: Int, bold: Boolean = false,
+) : TextView(context) {
+    private val gradient = LinearGradient(0f, 0f, 1f, 0f,
+        intArrayOf(color, context.accentColor, color), null, Shader.TileMode.CLAMP)
+    private val transform = Matrix()
+    private val sweep = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 2100L
+        repeatCount = ValueAnimator.INFINITE
+        interpolator = LinearInterpolator()
+        addUpdateListener { invalidate() }
+    }
+
+    init {
+        gravity = Gravity.CENTER
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
+    fun shimmer(enabled: Boolean) {
+        val animate = enabled && ValueAnimator.areAnimatorsEnabled()
+        if (animate == sweep.isStarted) return
+        if (animate) sweep.start() else sweep.cancel()
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val lines = layout
+        if (sweep.isStarted && lines != null && lines.lineCount > 0) {
+            val left = (0 until lines.lineCount).minOf(lines::getLineLeft)
+            val right = (0 until lines.lineCount).maxOf(lines::getLineRight)
+            val band = (right - left).coerceAtLeast(1f) * .28f
+            val center = left - band + (right - left + 2 * band) * (sweep.animatedValue as Float)
+            transform.setScale(2 * band, 1f)
+            transform.postTranslate(center - band, 0f)
+            gradient.setLocalMatrix(transform)
+            paint.shader = gradient
+        }
+        super.onDraw(canvas)
+        paint.shader = null
+    }
+
+    override fun onDetachedFromWindow() {
+        shimmer(false)
+        super.onDetachedFromWindow()
     }
 }
 

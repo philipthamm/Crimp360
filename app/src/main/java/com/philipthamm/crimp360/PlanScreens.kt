@@ -7,6 +7,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.text.TextWatcher
 import android.text.Editable
 import java.util.Locale
@@ -146,6 +147,29 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
                 })
             }
         })
+        val weightFacts = mutableListOf<TextView>()
+        if (plan.exercises.isNotEmpty()) {
+            val common = plan.exercises.map(Exercise::weight).distinct().singleOrNull()
+            val weightField = ExerciseNumberField(
+                this@editorScroll, "Added weight for all exercises (kg)", common?.roundToInt() ?: 0,
+                -MAX_WEIGHT_KG..MAX_WEIGHT_KG, idleLabel = if (common == null) "Mixed" else null,
+            ) { activate ->
+                val dialog = AppDialog(this@editorScroll, "Change added weight for all exercises?", R.drawable.ic_weight)
+                dialog.action("Change weight", R.drawable.ic_check, onClick = activate)
+                dialog.closeButton("Cancel")
+                dialog.show()
+            }
+            weightField.onChange { kg ->
+                val current = draft ?: return@onChange
+                draft = current.copy(exercises = current.exercises.map { it.copy(weight = kg.toDouble()) })
+                val label = weightLabel(kg.toDouble())
+                weightFacts.forEach { fact ->
+                    fact.text = label
+                    fact.contentDescription = "Weight, $label"
+                }
+            }
+            addNumberRow(weightField)
+        }
         for ((index, item) in plan.exercises.withIndex()) {
             addView(line().apply {
                 addView(actionRow(item.grip.title) { showExercise(index) }.apply {
@@ -153,7 +177,9 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
                     addView(line().apply {
                         addView(exerciseFact(R.drawable.ic_technique, item.technique.label, "Technique, ${item.technique.label}"),
                             LinearLayout.LayoutParams(0, -2, 1f))
-                        addView(exerciseFact(R.drawable.ic_weight, weight, "Weight, $weight"),
+                        val weightFact = exerciseFact(R.drawable.ic_weight, weight, "Weight, $weight")
+                        weightFacts.add(weightFact)
+                        addView(weightFact,
                             LinearLayout.LayoutParams(0, -2, 1f))
                     })
                     addView(exerciseFact(R.drawable.ic_repeat, "${item.repetitions} × ${item.hang}s",

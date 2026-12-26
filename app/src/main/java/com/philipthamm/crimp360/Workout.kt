@@ -75,7 +75,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     private val timerMillis get() = (if (leadIn == null) current.seconds else PREP_SECONDS) * 1000L
     val phaseProgress get() = 1f - remaining / timerMillis.toFloat()
     val displayedPhase get() = when {
-        needsBoard -> boardInstruction
+        needsBoard || current.phase == Phase.WARM_UP -> boardInstruction
         leadIn != null -> "Resume in"
         else -> current.phase.label
     }
