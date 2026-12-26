@@ -18,6 +18,8 @@ internal class ExerciseNumberField(
     private val label: String,
     initial: Int,
     private val range: IntRange,
+    private var idleLabel: String? = null,
+    private val confirmActivation: (activate: () -> Unit) -> Unit = { it() },
 ) {
     var value = initial
         private set
@@ -33,9 +35,12 @@ internal class ExerciseNumberField(
         stateListAnimator = null
         background = host.ripple(Color.TRANSPARENT, 16)
         setOnClickListener {
-            host.activeWheel?.lock()
-            host.activeWheel = this@ExerciseNumberField
-            showWheel(active = true)
+            confirmActivation activateWheel@{
+                if (!isAttachedToWindow) return@activateWheel
+                host.activeWheel?.lock()
+                host.activeWheel = this@ExerciseNumberField
+                showWheel(active = true)
+            }
         }
     }
     private val slot = FrameLayout(host)
@@ -67,6 +72,15 @@ internal class ExerciseNumberField(
     private fun showWheel(active: Boolean) {
         // Detach the old wheel so a fling cannot keep changing an inactive value.
         slot.removeAllViews()
+        if (!active && idleLabel != null) {
+            activate.text = idleLabel
+            activate.isAllCaps = false
+            activate.setTextColor(PAPER)
+            activate.background = host.ripple(PANEL, 16)
+            activate.contentDescription = "$label, $idleLabel. Tap to adjust"
+            slot.addView(activate, FrameLayout.LayoutParams(-1, -1))
+            return
+        }
         val picker = InlineNumberPicker(host)
         // Android requires non-negative indices. Only signed weights need an offset.
         val offset = minOf(0, range.first)
@@ -91,6 +105,8 @@ internal class ExerciseNumberField(
         if (!active) {
             picker.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             picker.isFocusable = false
+            activate.text = ""
+            activate.background = host.ripple(Color.TRANSPARENT, 16)
             activate.contentDescription = "$label, $value. Tap to adjust"
             slot.addView(activate, FrameLayout.LayoutParams(-1, -1))
             return
@@ -98,6 +114,7 @@ internal class ExerciseNumberField(
         picker.contentDescription = label
         picker.setOnValueChangedListener { _, _, index ->
             value = offset + index
+            idleLabel = null
             changed(value)
         }
     }

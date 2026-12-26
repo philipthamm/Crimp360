@@ -3,6 +3,9 @@ package com.philipthamm.crimp360
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -62,6 +65,10 @@ internal fun MainActivity.showHistory() {
                             }.apply {
                                 background = ripple(Color.TRANSPARENT, 16)
                                 setTextColor(if (selected) accentColor else PAPER)
+                                if (count > 0) text = SpannableString("$day •").apply {
+                                    setSpan(ForegroundColorSpan(accentColor), length - 1, length,
+                                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                                }
                                 if (selected) paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
                                 setPadding(0, 0, 0, 0)
                                 minimumWidth = 0

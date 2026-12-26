@@ -163,6 +163,7 @@ class WorkoutTest {
         assertTrue(workout.adjustingBoard)
         assertEquals(Position.DEEP, workout.exercise.grip.position)
         assertEquals(Phase.WARM_UP, workout.current.phase)
+        assertEquals("Flip to deep edges", workout.displayedPhase)
         assertEquals(7000L, workout.remaining)
         workout.tick(15000)
         assertTrue(workout.adjustingBoard)
@@ -175,6 +176,7 @@ class WorkoutTest {
         assertTrue(workout.adjustingBoard)
         assertEquals(Position.SHORT, workout.exercise.grip.position)
         assertEquals(Phase.TRANSITION, workout.current.phase)
+        assertEquals("Next exercise", workout.displayedPhase)
         assertEquals(5000L, workout.remaining)
         listOf(25000L, 25500L, 29500L, 30000L).forEach { workout.tick(it) }
         assertFalse(workout.adjustingBoard)
