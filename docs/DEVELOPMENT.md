@@ -38,6 +38,8 @@ For a manual stable release, use a full clone and a tested commit on `main`. Set
 
 The bundled Captain Fingerfood 180° GLB uses the approved model geometry and its two-position animation. Its surface maps use ImageGen swatches of dark, oil-finished poplar with lengthwise and end grain and of orange braided nylon with navy flecks. Normal maps derived from the swatches add relief. Grip definitions use the original model geometry and the manufacturer's documented depths. [Model source](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180) · [Manufacturer's guide](https://m.media-amazon.com/images/I/B1qHcoYUfLL.pdf#page=2)
 
+The app's deck mesh uses centered, vertical 17 × 24 mm inset cuts at the original 61 mm offsets on both faces. The cuts stop 28.5 mm from each face so the inset floors remain separate.
+
 The settings and GitHub controls and the update implementation are based on NetworkCheck. The 3D viewer uses Three.js. Their MIT notices are included in the repository and APK. [NetworkCheck notice](../licenses/NetworkCheck-MIT.txt) · [Three.js notice](../licenses/Three-MIT.txt)
 
 ## License
