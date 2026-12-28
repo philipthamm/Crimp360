@@ -8,6 +8,22 @@ class WorkoutTest {
     private val plan = Plan(name = "Intervals", exercises = listOf(exercise))
 
     @Test
+    fun switchingBoardsAndChangingSuspensionUsesExistingPreparationPhases() {
+        val first = exercise.copy(warmUp = 3, repetitions = 1)
+        val pocket = first.copy(grip = Grip.BLOCK_MONO, fingers = Digit.MIDDLE.bit)
+        val pinch = first.copy(grip = Grip.PINCH_WIDE, technique = Technique.PINCH, fingers = 31)
+        val workout = Workout(plan.copy(exercises = listOf(first, pocket, pinch)), 1, 0)
+        listOf(3000L, 3500L, 7500L, 8000L).forEach { workout.tick(it) }
+        assertTrue(workout.adjustingBoard)
+        assertEquals("One finger up · two loops", workout.boardInstruction)
+        listOf(11000L, 11500L).forEach { workout.tick(it) }
+        assertFalse(workout.adjustingBoard)
+        listOf(15500L, 16000L).forEach { workout.tick(it) }
+        assertTrue(workout.adjustingBoard)
+        assertEquals("Wide pinch · one loop", workout.boardInstruction)
+    }
+
+    @Test
     fun initialBoardCountdownUsesTwentySecondsWhenThePlanHasNoWarmUp() {
         val fallback = plan.copy(exercises = listOf(exercise.copy(warmUp = 0)))
         val workout = Workout(fallback, 1, 0)

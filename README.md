@@ -1,8 +1,6 @@
 # Crimp360
 
-> Crimp360 is developed independently of Captain Fingerfood GmbH. Its illustrations and 3D model are approximate representations of the Captain Fingerfood 180°. Support the manufacturer by buying the [original 180° Hangboard](https://captainfingerfood.rocks/products/180-hangboard).
-
-Guided hangboard training for the Captain Fingerfood 180° on Android. [Download Crimp360](https://github.com/philipthamm/Crimp360/releases)
+Guided hangboard training on Android. [Download Crimp360](https://github.com/philipthamm/Crimp360/releases)
 
 ## Explore the board
 
@@ -15,7 +13,7 @@ Look around the 3D hangboard or watch the camera move in on each labeled grip. W
 
 ## Build a plan and train
 
-Choose your grip, fingers, and technique. Tap a number wheel to activate it, then swipe to change the weight in whole kilograms, times or repetitions. Tap outside the wheel to lock it again. Tap the checkmark to apply the exercise. Your grip glows red during hangs. The timer ring is red while you hang and orange during warm-ups and rests. Tap to pause or resume, or drag the end of the ring to adjust the current countdown. The bar below Reps and Hangs shows the full workout and darkens as you go. Reach the end for a short confetti celebration.
+Choose **Training Board** or **Grip Block** from the pictures in each exercise. You can use both in a single plan. Choose a grip, finger combination and technique. The block turns to show the selected edge or pocket with two loops, or a narrow or wide pinch with one loop. Gold marks the contact surfaces, including the inside of the pockets. Tap a number wheel to activate it, then swipe to change the weight in whole kilograms, times or repetitions. Tap outside the wheel to lock it again. Tap the checkmark to apply the exercise. Your grip glows red during hangs. The timer ring is red while you hang and orange during warm-ups and rests. Tap to pause or resume, or drag the end of the ring to adjust the current countdown. The bar below Reps and Hangs shows the full workout and darkens as you go. Reach the end for a short confetti celebration.
 
 <p>
   <img src="docs/screenshots/exercise.png" width="220" alt="Exercise editor with grip and finger controls, a live board preview, and an orange checkmark">

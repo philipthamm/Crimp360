@@ -5,12 +5,22 @@ import org.json.JSONObject
 import java.util.UUID
 import kotlin.math.abs
 
-internal enum class Position(val label: String) {
+internal enum class BoardType(val label: String) {
+    TRAINING("Training Board"), BLOCK("Grip Block"),
+}
+
+// The six indices correspond to the authored poses in the block GLB.
+internal enum class Position(val label: String, val blockPose: Int? = null) {
     SHORT("Short edges"), DEEP("Deep edges"),
+    BLOCK_DEEP("Deep edge up", 0), BLOCK_SHALLOW("Shallow edge up", 1),
+    BLOCK_MONO("One finger up", 2), BLOCK_DUO("Two fingers up", 3),
+    BLOCK_NARROW("Narrow pinch", 4), BLOCK_WIDE("Wide pinch", 5);
+
+    val board get() = if (blockPose == null) BoardType.TRAINING else BoardType.BLOCK
 }
 
 internal enum class Grip(
-    val label: String, val depth: Int, val position: Position, val xMillimeters: Int,
+    val label: String, val sizeMm: Int, val position: Position, val xMillimeters: Int,
     val capacity: Int, val inset: Boolean = false,
 ) {
     OUTER_20("Outer edge", 20, Position.SHORT, 144, 4),
@@ -20,12 +30,28 @@ internal enum class Grip(
     OUTER_30("Outer edge", 30, Position.DEEP, 144, 4),
     CENTER_32("Center edge", 32, Position.DEEP, 23, 2),
     POCKET_25_DEEP("Two-finger pocket", 25, Position.DEEP, 72, 2),
-    INSET_30_DEEP("Pocket inset", 30, Position.DEEP, 61, 1, true);
+    INSET_30_DEEP("Pocket inset", 30, Position.DEEP, 61, 1, true),
+    BLOCK_DEEP("Deep edge", 25, Position.BLOCK_DEEP, 0, 4),
+    BLOCK_SHALLOW("Shallow edge", 15, Position.BLOCK_SHALLOW, 0, 4),
+    BLOCK_MONO("One-finger pocket", 29, Position.BLOCK_MONO, 0, 1),
+    BLOCK_DUO("Two-finger pocket", 25, Position.BLOCK_DUO, 0, 2),
+    PINCH_NARROW("Narrow pinch", 101, Position.BLOCK_NARROW, 0, 4),
+    PINCH_WIDE("Wide pinch", 138, Position.BLOCK_WIDE, 0, 4);
 
-    val title get() = "$label · $depth mm"
-    val choice get() = "$title · ${position.label}"
+    val board get() = position.board
+    val pinch get() = this == PINCH_NARROW || this == PINCH_WIDE
+    val techniques get() = when {
+        pinch -> listOf(Technique.PINCH)
+        capacity == 1 -> listOf(Technique.OPEN)
+        capacity == 2 -> listOf(Technique.OPEN, Technique.HALF)
+        else -> listOf(Technique.OPEN, Technique.HALF, Technique.FULL)
+    }
+
+    val title get() = "$label · $sizeMm mm"
+    val choice get() = if (board == BoardType.BLOCK) title else "$title · ${position.label}"
     val defaultPocketFingers get() = when (this) {
-        POCKET_25_SHORT -> Digit.MIDDLE.bit or Digit.RING.bit
+        BLOCK_MONO -> Digit.MIDDLE.bit
+        BLOCK_DUO, POCKET_25_SHORT -> Digit.MIDDLE.bit or Digit.RING.bit
         POCKET_25_DEEP -> Digit.INDEX.bit or Digit.MIDDLE.bit
         else -> null
     }
@@ -36,12 +62,12 @@ internal enum class Grip(
     }
 
     companion object {
-        val selectable = entries.filterNot(Grip::inset)
+        fun selectable(board: BoardType) = entries.filter { it.board == board && !it.inset }
     }
 }
 
 internal enum class Technique(val label: String) {
-    OPEN("Open hand"), HALF("Half crimp"), FULL("Full crimp"),
+    OPEN("Open hand"), HALF("Half crimp"), FULL("Full crimp"), PINCH("Pinch"),
 }
 
 internal enum class Digit(val label: String) {
@@ -68,7 +94,9 @@ internal fun gripsAllow(grip: Grip, fingers: Int, technique: Technique): Boolean
     val thumb = fingers and Digit.THUMB.bit != 0
     if (selected.isEmpty() || selected.size > grip.capacity ||
         selected.last().ordinal - selected.first().ordinal + 1 != selected.size) return false
+    if (grip.pinch) return technique == Technique.PINCH && thumb
     return when (technique) {
+        Technique.PINCH -> false
         Technique.OPEN -> !thumb && selected != listOf(Digit.LITTLE)
         Technique.HALF -> !thumb && selected.size >= 2 && !grip.inset
         Technique.FULL -> thumb && selected.size == 4 && grip.capacity == 4

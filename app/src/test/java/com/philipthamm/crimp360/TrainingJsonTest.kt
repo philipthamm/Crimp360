@@ -14,6 +14,26 @@ class TrainingJsonTest {
     private val library = Library(listOf(plan.copy(name = "Renamed")), listOf(history), plan.id)
 
     @Test
+    fun bothBoardsRoundTripWithoutChangingOldGripIds() {
+        val grips = Grip.selectable(BoardType.BLOCK)
+        assertEquals((0..5).toList(), grips.map { it.position.blockPose })
+        val mixed = plan.copy(exercises = listOf(exercise) + grips.map { grip ->
+            exercise.copy(grip = grip, technique = grip.techniques.first(),
+                fingers = if (grip.pinch) ALL_FINGERS or Digit.THUMB.bit else grip.defaultPocketFingers ?: ALL_FINGERS)
+        })
+        assertNull(mixed.issue())
+        assertEquals(mixed, TrainingJson.decodeBackup(TrainingJson.encodePlan(mixed)).plans.single())
+        val saved = library.copy(plans = listOf(mixed), history = listOf(history.copy(plan = mixed)))
+        assertEquals(saved, TrainingJson.decodeLibrary(TrainingJson.encodeLibrary(saved)))
+        assertEquals(BoardType.TRAINING, exercise.grip.board)
+        assertFalse(gripsAllow(Grip.BLOCK_MONO, 3, Technique.OPEN))
+        assertFalse(gripsAllow(Grip.BLOCK_DUO, 7, Technique.HALF))
+        assertFalse(gripsAllow(Grip.PINCH_NARROW, ALL_FINGERS, Technique.PINCH))
+        assertFalse(gripsAllow(Grip.PINCH_WIDE, 31, Technique.FULL))
+        assertFalse(gripsAllow(Grip.OUTER_20, 31, Technique.PINCH))
+    }
+
+    @Test
     fun planAndBackupRoundTripWithIndependentSnapshots() {
         assertEquals(Backup(listOf(plan), emptyList(), true), TrainingJson.decodeBackup(TrainingJson.encodePlan(plan)))
         val backup = TrainingJson.decodeBackup(TrainingJson.encodeBackup(library))
@@ -58,8 +78,8 @@ class TrainingJsonTest {
             TrainingJson.decodeBackup(TrainingJson.encodeBackup(oldLibrary)))
         assertEquals(oldLibrary.copy(plans = listOf(updated)),
             TrainingJson.decodeLibrary(TrainingJson.encodeLibrary(oldLibrary)))
-        assertEquals(6, Grip.selectable.size)
-        assertTrue(Grip.selectable.none(Grip::inset))
+        assertEquals(6, Grip.selectable(BoardType.TRAINING).size)
+        assertTrue(Grip.selectable(BoardType.TRAINING).none(Grip::inset))
     }
 
     @Test

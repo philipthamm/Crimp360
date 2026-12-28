@@ -28,7 +28,7 @@ internal class BoardView(context: Context) : WebView(context) {
     private var pose = JSONObject().put("deep", false)
 
     init {
-        contentDescription = "Interactive Captain Fingerfood 180° hangboard. Drag to rotate and pinch to zoom."
+        contentDescription = "Interactive hangboard. Drag to rotate and pinch to zoom."
         setBackgroundColor(BG)
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
@@ -47,11 +47,11 @@ internal class BoardView(context: Context) : WebView(context) {
                     val type = when (file) {
                         "index.html" -> "text/html"
                         "viewer.js" -> "application/javascript"
-                        "captain-fingerwood-180.glb" -> "model/gltf-binary"
+                        "training-board.glb", "grip-block.glb" -> "model/gltf-binary"
                         else -> null
                     }
                     if (type != null) {
-                        return WebResourceResponse(type, if (file == "captain-fingerwood-180.glb") null else "UTF-8",
+                        return WebResourceResponse(type, if (type == "model/gltf-binary") null else "UTF-8",
                             context.assets.open("board/$file"))
                     }
                 }
@@ -87,13 +87,15 @@ internal class BoardView(context: Context) : WebView(context) {
         lastHanging = hanging
         lastPreviewPhase = previewPhase
         lastReducedMotion = reducedMotion
+        contentDescription = "Interactive ${position.board.label}. Drag to rotate and pinch to zoom."
         val next = JSONObject().put("deep", position == Position.DEEP)
+            .put("blockPose", position.blockPose)
             .put("home", home).put("workout", workout)
             .put("loopAdjustment", loopAdjustment).put("hanging", hanging).put("reducedMotion", reducedMotion)
             .put("previewPhase", previewPhase)
         exercise?.takeIf { it.issue() == null }?.grip?.let { next.put("grip", gripPose(it)) }
         if (home) {
-            next.put("grips", JSONArray(Grip.selectable.map {
+            next.put("grips", JSONArray(Grip.selectable(BoardType.TRAINING).map {
                 gripPose(it).put("deep", it.position == Position.DEEP)
             }))
         }

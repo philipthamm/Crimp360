@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { prepareBlock } from './block-motion.mjs';
 import { BoardAdjustment } from './board-motion.mjs';
 import { homeIntroPose, homeOverviewYawRate } from './home-intro.mjs';
 import { cameraTravelSeconds, GripShowcase, WorkoutGripPreview } from './grip-showcase.mjs';
@@ -43,6 +44,7 @@ const cordMotion = {
   cordSlack: { value: 0 },
 };
 const highlight = {
+  blockPose: { value: -1 },
   gripBounds: { value: new Vector4() },
   gripFace: { value: 1 },
   pocket: { value: 0 },
@@ -51,9 +53,9 @@ const highlight = {
   gripPulse: { value: 1 },
 };
 
-function colorGripSurfaces(board) {
+function colorGripSurfaces(board, entireGroup = false) {
   board.traverse(part => {
-    if (!part.isMesh || !part.material.name.startsWith('Yellow Poplar')) return;
+    if (!part.isMesh || (!entireGroup && !part.material.name.startsWith('Yellow Poplar'))) return;
     part.material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, highlight);
       shader.vertexShader = shader.vertexShader
@@ -64,7 +66,7 @@ function colorGripSurfaces(board) {
           varying vec3 vGripPosition;
           varying float vGripNormalZ;
           uniform vec4 gripBounds;
-          uniform float gripFace, gripGlow, gripPulse, pocket;
+          uniform float blockPose, gripFace, gripGlow, gripPulse, pocket;
           uniform vec3 gripTint;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float x = abs(vGripPosition.x);
@@ -84,8 +86,31 @@ function colorGripSurfaces(board) {
           float pocketMask = (1.0 - smoothstep(radius + 0.0005, radius + 0.0015, length(offset)))
                            * step(-0.001, z) * (1.0 - smoothstep(0.029, 0.030, z));
           float gripMask = gripGlow * gripPulse * mix(inside * recess, pocketMask, pocket);
+          if (blockPose >= 0.0) {
+            // Local millimetres, relative to the blank centre. Keep the rear face,
+            // rope bore and uncut wood outside the capsule even on rotated grips.
+            vec3 mm = vGripPosition * 1000.0 - vec3(0., 585., 0.);
+            float mask;
+            if (blockPose >= 4.) {
+              float edge = blockPose == 4. ? abs(mm.x) - 50.5 : abs(mm.y) - 69.;
+              // Include the rounded shoulder so both pinch contacts are visible from above.
+              mask = smoothstep(-8., -4., edge);
+            } else {
+              vec2 center = blockPose == 0. ? vec2(0., 42.) : blockPose == 1. ? vec2(0., -41.)
+                          : blockPose == 2. ? vec2(-26., 1.) : vec2(26., 1.);
+              vec2 halfLine = blockPose < 2. ? vec2(28., 0.) : vec2(0., blockPose == 3. ? 9. : 0.);
+              float radial = length(max(abs(mm.xy - center) - halfLine, vec2(0.)));
+              float lip = clamp(mm.z - 14.3, 0., 3.2);
+              float radius = 14.2 - sqrt(max(0., 10.24 - lip * lip));
+              mask = (1. - smoothstep(radius + 0.4, radius + 1.2, radial))
+                   * step(-12., mm.z) * (1. - smoothstep(17.2, 17.5, mm.z));
+            }
+            gripMask = mask * gripGlow * gripPulse;
+          }
           vec3 tintedGrain = diffuseColor.rgb * (0.66 + 1.2 * gripTint) + 0.23 * gripTint;
-          diffuseColor.rgb = mix(diffuseColor.rgb, tintedGrain, gripMask);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, tintedGrain, gripMask);
+          // The block's baked cavity occlusion otherwise obscures the tint at the floor.
+          if (blockPose >= 0.) totalEmissiveRadiance += 0.30 * gripTint * gripMask;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           roughnessFactor = mix(roughnessFactor, 0.34, gripMask);`)
         .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -133,6 +158,9 @@ if (renderer) {
   let workoutInset = 0;
   let viewportHeight = 0;
   let board;
+  let block;
+  let trainingScene;
+  let blockScene;
   let action;
   let mixer;
   let adjustment;
@@ -223,7 +251,12 @@ if (renderer) {
     const targetY = aboveControls ? workoutTargetY(depth) : focusY;
     const target = new Vector3(0, targetY, 0.005);
     const position = new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth);
-    if (preview && board) {
+    if (pose.blockPose != null) {
+      const flat = pose.blockPose >= 4;
+      const distance = Math.max(0.235, 0.185 / (field * Math.min(camera.aspect, 1)));
+      target.set(0, flat ? 0.595 : 0.578, 0);
+      position.set(flat ? 0.45 : 0, flat ? 0.85 : 0.12, 1).normalize().multiplyScalar(distance).add(target);
+    } else if (preview && board) {
       const face = pose.deep ? -1 : 1;
       const distance = Math.max(pose.workout ? 0.20 : 0.15, 0.123 / (field * Math.min(1, camera.aspect)));
       target.copy(focusGrip(preview, face));
@@ -298,8 +331,18 @@ if (renderer) {
     return halfHeight + MathUtils.lerp(0.065, deckY, 0.65) - 0.105;
   }
 
-  new GLTFLoader().load('captain-fingerwood-180.glb', gltf => {
-    const deck = gltf.scene.getObjectByName('Hangboard-180');
+  const loader = new GLTFLoader();
+  loader.load('grip-block.glb', gltf => {
+    block = prepareBlock(gltf);
+    colorGripSurfaces(block.wood, true);
+    blockScene = gltf.scene;
+    blockScene.visible = false;
+    model.add(blockScene);
+    dirty = true;
+  }, undefined, () => { block = null; });
+
+  loader.load('training-board.glb', gltf => {
+    const deck = gltf.scene.getObjectByName('TrainingBoard');
     const clip = gltf.animations[0];
     const deckPositions = clip?.tracks.find(track => track.name === `${deck?.name}.position`)?.values;
     if (!deck || !deckPositions) {
@@ -309,7 +352,8 @@ if (renderer) {
     board = deck;
     colorGripSurfaces(board);
     animateCords(board);
-    model.add(gltf.scene);
+    trainingScene = gltf.scene;
+    model.add(trainingScene);
     mixer = new AnimationMixer(gltf.scene);
     action = mixer.clipAction(clip);
     clipEndpointSum = deckPositions[1] + deckPositions.at(-2);
@@ -323,7 +367,7 @@ if (renderer) {
 
   function updateHighlight(pose, rolling, delta, reduce) {
     const grip = rolling ? null : pose.preview ?? pose.grip;
-    const key = grip ? `${pose.deep},${grip.x}` : null;
+    const key = grip ? `${pose.blockPose},${pose.deep},${grip.x}` : null;
     const strength = highlight.gripGlow;
     const fade = reduce ? 1 : delta * 5;
     const before = strength.value;
@@ -332,6 +376,7 @@ if (renderer) {
       if (strength.value === 0) {
         litGrip = key;
         if (grip) {
+          highlight.blockPose.value = pose.blockPose ?? -1;
           // Absolute X covers the mirrored pockets. Y and Z follow the active board face.
           const [left, right] = grip.x < 0.04 ? [0, 0.048]
             : grip.x < 0.10 ? [0.048, 0.098] : [0.100, 0.184];
@@ -369,7 +414,8 @@ if (renderer) {
     } else if (!interaction && now >= resumeMotionAt) {
       const animate = !reduce;
       if (animate && pose.grip) sway += delta;
-      const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * (pose.workout ? 0.37 : 0.15) : 0;
+      const yawRange = pose.workout && !(pose.blockPose >= 4) ? 0.37 : 0.15;
+      const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * yawRange : 0;
       const tilt = animate && pose.grip ? Math.sin(sway * 0.57 + 0.8) * 0.035 : 0;
       const smoothing = 1 - Math.exp(-delta * 5);
       rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
@@ -379,7 +425,8 @@ if (renderer) {
       rotation.y = MathUtils.euclideanModulo(rotation.y + angle + Math.PI, 2 * Math.PI) - Math.PI;
     }
     anchor.copy(suspensionPoint);
-    anchor.y += adjustmentOffset;
+    if (pose.blockPose != null) anchor.set(0, 0.586, 0);
+    else anchor.y += adjustmentOffset;
     pivotOffset.copy(anchor).applyEuler(rotation);
     model.position.copy(anchor).sub(pivotOffset);
     return Math.abs(rotation.x - previousX) + Math.abs(rotation.y - previousY) > 0.00001;
@@ -429,7 +476,15 @@ if (renderer) {
     time = now;
     let ambient = false;
     let updateCallout = false;
-    if (board) {
+    const usingBlock = requested.blockPose != null;
+    if (trainingScene) trainingScene.visible = !usingBlock;
+    if (blockScene) blockScene.visible = usingBlock;
+    if (usingBlock && !block) {
+      status.hidden = false;
+      status.textContent = block === null ? 'The grip block could not be loaded.' : 'Loading 3D model…';
+      dirty = true;
+    } else if (board) {
+      status.hidden = true;
       if (lastPose?.home !== requested.home || lastPose?.workout !== requested.workout) {
         resumeMotionAt = 0;
         resumeShowcase = false;
@@ -447,24 +502,33 @@ if (renderer) {
       if (intro) introElapsed = intro.finished ? undefined : introElapsed + motionDelta;
       let pose = requested.home && !reduce ? homePose(delta, automatic && !intro) : requested;
       const previewKey = pose.workout && automatic && !reduce && pose.grip ? pose.previewPhase : undefined;
-      adjustment.update(pose.home && !automatic ? 0 : delta, pose.deep, pose.loopAdjustment ?? false, reduce,
-        workoutPreview.holdsBoard(previewKey));
-      if (animationTime !== adjustment.time) {
-        animationTime = adjustment.time;
-        sampleBoard();
+      let rolling;
+      if (usingBlock) {
+        rolling = block.update(delta, pose, reduce);
+        dirty ||= rolling || pose !== lastPose;
+      } else {
+        adjustment.update(pose.home && !automatic ? 0 : delta, pose.deep, pose.loopAdjustment ?? false, reduce,
+          workoutPreview.holdsBoard(previewKey));
+        if (animationTime !== adjustment.time) {
+          animationTime = adjustment.time;
+          sampleBoard();
+        }
+        rolling = animationTime !== (pose.deep ? adjustment.duration : 0);
       }
-      const rolling = animationTime !== (pose.deep ? adjustment.duration : 0);
       if (pose.hanging && !lastPose?.hanging) pulseTime = 0;
       updateHighlight(pose, rolling, motionDelta, reduce);
-      updateCordMotion(pose, motionDelta, reduce, rolling, adjustment.lift);
-      if (pose.workout) {
+      if (!usingBlock) updateCordMotion(pose, motionDelta, reduce, rolling, adjustment.lift);
+      if (pose.workout && !usingBlock) {
         const ready = !adjustment.leg && highlight.gripGlow.value === 1;
         workoutPreview.update(delta, previewKey, pose, ready);
         if (workoutPreview.preview) pose = { ...pose, preview: workoutPreview.preview };
       }
       ambient = moveModel(pose, now, motionDelta, reduce, intro?.yaw);
 
-      if (intro || skipIntro) {
+      if (pose.blockPose !== lastPose?.blockPose) {
+        workoutPreview.reset();
+        fitViewport(pose, reduce || usingBlock !== (lastPose?.blockPose != null));
+      } else if (intro || skipIntro) {
         if (pose.workout !== lastPose?.workout) fitViewport(pose);
         frame(pose, 0, true, intro?.pullback);
         dirty = true;
@@ -482,7 +546,7 @@ if (renderer) {
           controls.target.add(focus);
         }
       }
-      if (pose.workout && !pose.preview && workoutInset > 0 && automatic && (cameraGoal || adjustment.leg)) {
+      if (!usingBlock && pose.workout && !pose.preview && workoutInset > 0 && automatic && (cameraGoal || adjustment.leg)) {
         if (!cameraGoal) frame(pose);
         const targetY = workoutTargetY(cameraGoal.position.z);
         cameraGoal.target.y = targetY;
@@ -509,7 +573,7 @@ if (renderer) {
       }
     }
     const cameraChanged = controls.update();
-    if (board) updateGripCallout(lastPose, updateCallout);
+    if (lastPose) updateGripCallout(lastPose, updateCallout);
     if (cameraChanged || dirty || (ambient && now - lastFrame >= 32)) {
       renderer.render(stage, camera);
       lastFrame = now;
