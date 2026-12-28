@@ -3,6 +3,7 @@ package com.philipthamm.crimp360
 import android.text.InputFilter
 import android.text.InputType
 import android.view.View
+import android.widget.ImageView
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -172,7 +173,7 @@ private fun MainActivity.editorScroll(plan: Plan): ScrollView = ScrollView(this)
         }
         for ((index, item) in plan.exercises.withIndex()) {
             addView(line().apply {
-                addView(actionRow(item.grip.title) { showExercise(index) }.apply {
+                addView(actionRow("${item.grip.board.label} · ${item.grip.title}") { showExercise(index) }.apply {
                     val weight = weightLabel(item.weight)
                     addView(line().apply {
                         addView(exerciseFact(R.drawable.ic_technique, item.technique.label, "Technique, ${item.technique.label}"),
@@ -222,7 +223,6 @@ private fun MainActivity.exerciseActions(index: Int) {
 private fun MainActivity.showExercise(index: Int) {
     val initial = draft?.exercises?.getOrNull(index) ?: return
     editorIndex = index
-    val grips = Grip.selectable
     var selectedGrip = initial.grip.trainingGrip
     var selectedTechnique = initial.technique
     val grip = button(selectedGrip.choice) {}
@@ -243,8 +243,26 @@ private fun MainActivity.showExercise(index: Int) {
     val rest = ExerciseNumberField(this, "Rest (seconds)", initial.rest, PREPARATION_REST_RANGE)
     val reps = ExerciseNumberField(this, "Repetitions", initial.repetitions, REPETITION_RANGE)
     val error = text("", 14f, RED)
+    val boards = BoardType.entries.map { type ->
+        column().apply {
+            gravity = android.view.Gravity.CENTER
+            contentDescription = type.label
+            padding(4, 6)
+            addView(ImageView(context).apply {
+                setImageResource(if (type == BoardType.BLOCK) R.drawable.grip_block else R.drawable.training_board)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(-1, dp(64)))
+            addView(text(type.label, 14f, PAPER, true))
+        }
+    }
     val fields = column().apply {
         padding(20, 6)
+        labeled("Board", line().apply {
+            padding(0, 6)
+            boards.forEach { addView(it, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginEnd = dp(4)
+            }) }
+        })
         labeled("Grip", grip)
         labeled("Grip technique", technique)
         addView(text("Active fingers", 14f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
@@ -298,28 +316,58 @@ private fun MainActivity.showExercise(index: Int) {
             addView(form, LinearLayout.LayoutParams(-1, 0, 1.2f))
         }
     }
-    grip.setOnClickListener {
-        choose("Grip", R.drawable.ic_grip, grips.map(Grip::choice), grips.indexOf(selectedGrip)) { index ->
-            if (selectedGrip != grips[index]) {
-                selectedGrip = grips[index]
-                grip.text = selectedGrip.choice
-                selectedGrip.defaultPocketFingers?.let { mask ->
-                    Digit.entries.forEach { fingers[it.ordinal].isChecked = mask and it.bit != 0 }
-                }
-                preview()
+    fun refreshControls() {
+        boards.forEachIndexed { index, tile ->
+            tile.isSelected = BoardType.entries[index] == selectedGrip.board
+            tile.background = panel(PANEL, 14).apply {
+                if (tile.isSelected) setStroke(dp(2), accentColor)
             }
+        }
+        grip.text = selectedGrip.choice
+        technique.text = selectedTechnique.label
+        technique.isEnabled = selectedGrip.techniques.size > 1
+        fingers.forEachIndexed { index, box ->
+            box.isEnabled = index != Digit.THUMB.ordinal && selectedTechnique != Technique.FULL &&
+                !(selectedGrip.capacity == 1 && index == Digit.LITTLE.ordinal)
+        }
+        preview()
+    }
+    fun select(next: Grip, style: Technique = selectedTechnique) {
+        val changed = next != selectedGrip
+        selectedGrip = next
+        selectedTechnique = style.takeIf { it in next.techniques } ?: next.techniques.first()
+        val mask = when {
+            selectedTechnique == Technique.FULL || next.pinch -> ALL_FINGERS or Digit.THUMB.bit
+            changed -> next.defaultPocketFingers ?: if (next.capacity == 2) 6 else ALL_FINGERS
+            else -> selection().fingers and ALL_FINGERS
+        }
+        Digit.entries.forEach { fingers[it.ordinal].isChecked = mask and it.bit != 0 }
+        refreshControls()
+    }
+    boards.forEachIndexed { index, tile ->
+        tile.setOnClickListener {
+            val type = BoardType.entries[index]
+            if (selectedGrip.board != type) select(Grip.selectable(type).first())
+        }
+    }
+    grip.setOnClickListener {
+        val grips = Grip.selectable(selectedGrip.board)
+        choose("Grip", R.drawable.ic_grip, grips.map(Grip::choice), grips.indexOf(selectedGrip)) { index ->
+            if (selectedGrip != grips[index]) select(grips[index])
         }
     }
     technique.setOnClickListener {
-        choose("Grip technique", R.drawable.ic_technique, Technique.entries.map(Technique::label),
-            selectedTechnique.ordinal) { index ->
-            selectedTechnique = Technique.entries[index]
-            technique.text = selectedTechnique.label
+        val styles = selectedGrip.techniques
+        choose("Grip technique", R.drawable.ic_technique, styles.map(Technique::label),
+            styles.indexOf(selectedTechnique)) { index -> select(selectedGrip, styles[index]) }
+    }
+    fingers.forEach { box ->
+        box.setOnCheckedChangeListener { _, checked ->
+            if (checked && selectedGrip.capacity == 1) fingers.filter { it != box }.forEach { it.isChecked = false }
             preview()
         }
     }
-    fingers.forEach { it.setOnCheckedChangeListener { _, _ -> preview() } }
-    preview()
+    refreshControls()
 }
 
 private fun LinearLayout.addNumberRow(vararg fields: ExerciseNumberField) {

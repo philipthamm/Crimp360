@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 
 test('both board faces have full-height finger-pocket insets', () => {
-  const asset = new URL('../app/src/main/assets/board/captain-fingerwood-180.glb', import.meta.url);
+  const asset = new URL('../app/src/main/assets/board/training-board.glb', import.meta.url);
   const glb = readFileSync(asset);
   const jsonEnd = 20 + glb.readUInt32LE(12);
   const { meshes, accessors, bufferViews } = JSON.parse(glb.toString('utf8', 20, jsonEnd));

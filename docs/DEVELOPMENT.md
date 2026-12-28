@@ -11,7 +11,7 @@ To build from source, use Android SDK 35 and JDK 17 or 21.
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The app bundles the viewer and model. To rebuild the viewer after changing its source, run these commands from the repository root.
+The app bundles the viewer and both models. To rebuild the viewer after changing its source, run these commands from the repository root.
 
 ```sh
 npm --prefix viewer ci
@@ -36,7 +36,9 @@ For a manual stable release, use a full clone and a tested commit on `main`. Set
 
 ## References
 
-The bundled Captain Fingerfood 180° GLB uses the approved model geometry and its two-position animation. Its surface maps use ImageGen swatches of dark, oil-finished poplar with lengthwise and end grain and of orange braided nylon with navy flecks. Normal maps derived from the swatches add relief. Grip definitions use the original model geometry and the manufacturer's documented depths. [Model source](https://github.com/philipthamm/vehicle-models-3d/tree/main/models/captain-fingerwood-180) · [Manufacturer's guide](https://m.media-amazon.com/images/I/B1qHcoYUfLL.pdf#page=2)
+The bundled Training Board GLB uses the approved model geometry and its two-position animation. Its surface maps use ImageGen swatches of dark, oil-finished poplar with lengthwise and end grain and of orange braided nylon with navy flecks. Normal maps derived from the swatches add relief.
+
+The Grip Block uses six discrete poses from the bundled GLB. The viewer rotates about the cord bore and blends between the two suspension configurations. The shader uses local millimetres so that each contact surface follows the wood. Keep the order of the six poses in sync with the Android position indices. Exercise grip IDs uniquely identify the board, preserving the existing plan and backup format. Earlier app versions can read plans that only use the original grips.
 
 The app's deck mesh uses centered, vertical 17 × 24 mm inset cuts at the original 61 mm offsets on both faces. The cuts stop 28.5 mm from each face so the inset floors remain separate.
 

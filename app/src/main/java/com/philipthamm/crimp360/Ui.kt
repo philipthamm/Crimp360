@@ -117,6 +117,7 @@ internal fun LinearLayout.addWorkoutProperties(
     val techniqueIcon = when (exercise.technique) {
         Technique.OPEN -> R.drawable.ic_open_hand
         Technique.HALF -> R.drawable.ic_half_crimp
+        Technique.PINCH -> R.drawable.ic_grip
         Technique.FULL -> R.drawable.ic_full_crimp
     }
 
@@ -151,7 +152,7 @@ internal fun LinearLayout.addWorkoutProperties(
     }
 
     property(R.drawable.ic_weight, "Weight", weightLabel(exercise.weight), load)
-    property(R.drawable.ic_grip, "Edge", exercise.grip.choice, exercise.grip.depth.toString())
+    property(R.drawable.ic_grip, "Grip", exercise.grip.choice, exercise.grip.sizeMm.toString())
     property(R.drawable.ic_fingers, "Fingers", fingerLabel(exercise.fingers), exercise.fingers.countOneBits().toString())
     property(techniqueIcon, "Grip technique", exercise.technique.label, exercise.technique.name.take(1))
 }

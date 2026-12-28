@@ -103,7 +103,7 @@ internal fun MainActivity.showDetails(session: Session) {
             val status = if (session.finished) "Completed" else "Ended early"
             addView(text("$status · ${clock(session.elapsed / 1000)} training · ${clock(session.holdMillis / 1000)} hanging", 15f))
             session.plan.exercises.forEachIndexed { index, exercise ->
-                addView(text(exercise.grip.position.label, 19f, PAPER, true).apply { setPadding(0, dp(18), 0, 0) })
+                addView(text(exercise.grip.board.label, 19f, PAPER, true).apply { setPadding(0, dp(18), 0, 0) })
                 addView(exerciseProperties(exercise))
                 val intervals = session.intervals.filter { it.exercise == index }
                 if (intervals.isEmpty()) {
@@ -154,7 +154,7 @@ internal fun MainActivity.showStats() {
                 val name = planGroups.last().value.last().name
                 addView(text(name, 17f, PAPER, true).apply { setPadding(0, dp(16), 0, 0) })
                 for ((key, points) in planGroups) {
-                    addView(text("${key.grip.title} · ${key.grip.position.label} · ${key.technique.label}", 14f, MUTED))
+                    addView(text("${key.grip.board.label} · ${key.grip.choice} · ${key.technique.label}", 14f, MUTED))
                     addView(text(fingerLabel(key.fingers), 14f, MUTED))
                     val first = points.first()
                     val last = points.last()

@@ -79,7 +79,13 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         leadIn != null -> "Resume in"
         else -> current.phase.label
     }
-    val boardInstruction get() = "Flip to ${exercise.grip.position.label.lowercase(Locale.ROOT)}"
+    val boardInstruction get() = with(exercise.grip) {
+        when {
+            pinch -> "$label · one loop"
+            board == BoardType.BLOCK -> "${position.label} · two loops"
+            else -> "Flip to ${position.label.lowercase(Locale.ROOT)}"
+        }
+    }
     val needsBoard get() = board == null
     val isSetup get() = (needsBoard || adjustingBoard) && (current.phase != Phase.WARM_UP || exercise.warmUp == 0)
     val adjustingBoard get() = board != null && board != exercise.grip.position
