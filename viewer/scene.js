@@ -93,7 +93,8 @@ function colorGripSurfaces(board, entireGroup = false) {
             float mask;
             if (blockPose >= 4.) {
               float edge = blockPose == 4. ? abs(mm.x) - 50.5 : abs(mm.y) - 69.;
-              mask = smoothstep(-5., -1., edge);
+              // Include the rounded shoulder so both pinch contacts are visible from above.
+              mask = smoothstep(-8., -4., edge);
             } else {
               vec2 center = blockPose == 0. ? vec2(0., 42.) : blockPose == 1. ? vec2(0., -41.)
                           : blockPose == 2. ? vec2(-26., 1.) : vec2(26., 1.);
@@ -413,7 +414,8 @@ if (renderer) {
     } else if (!interaction && now >= resumeMotionAt) {
       const animate = !reduce;
       if (animate && pose.grip) sway += delta;
-      const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * (pose.workout ? 0.37 : 0.15) : 0;
+      const yawRange = pose.workout && !(pose.blockPose >= 4) ? 0.37 : 0.15;
+      const yaw = animate && pose.grip ? Math.sin(sway * 0.57) * yawRange : 0;
       const tilt = animate && pose.grip ? Math.sin(sway * 0.57 + 0.8) * 0.035 : 0;
       const smoothing = 1 - Math.exp(-delta * 5);
       rotation.x = MathUtils.lerp(rotation.x, tilt, smoothing);
