@@ -253,8 +253,9 @@ if (renderer) {
     const position = new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth);
     if (pose.blockPose != null) {
       const flat = pose.blockPose >= 4;
-      const distance = Math.max(0.235, 0.185 / (field * Math.min(camera.aspect, 1)));
-      target.set(0, flat ? 0.595 : 0.578, 0);
+      // Frame the grip and the raised plates together, including above workout controls.
+      const distance = Math.max(0.60 / field, 0.28 / (field * camera.aspect));
+      target.set(0, 0.425, 0);
       position.set(flat ? 0.45 : 0, flat ? 0.85 : 0.12, 1).normalize().multiplyScalar(distance).add(target);
     } else if (preview && board) {
       const face = pose.deep ? -1 : 1;
