@@ -161,7 +161,7 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
     }
     private val pause = host.iconButton(R.drawable.ic_pause, "Pause workout", ::togglePause)
     private val next = host.iconButton(R.drawable.ic_next, "Next step") { control { workout.next(host.now) } }
-    private val skip = host.iconButton(R.drawable.ic_skip, "Skip hang") { control { workout.skipHang(host.now) } }
+    private val skip = host.iconButton(R.drawable.ic_skip, "Skip hang") { control { workout.skip(host.now) } }
     private val progress = WorkoutTimeline(host, workout)
     private val transport = host.line().apply {
         gravity = Gravity.CENTER
@@ -337,9 +337,14 @@ internal class WorkoutScreen(private val host: MainActivity, private val workout
         reps.update(step.repetition, exercise.repetitions)
         hangs.update(workout.completed, workout.totalHolds)
         progress.invalidate()
-        next.isEnabled = !needsBoard
+        next.isEnabled = workout.canNext
         next.alpha = if (next.isEnabled) 1f else .38f
         previous.isEnabled = workout.canBack
+        val skipAction = if (workout.skipsExercise) "Skip exercise" else "Skip hang"
+        if (skip.contentDescription != skipAction) {
+            skip.contentDescription = skipAction
+            skip.tooltipText = skipAction
+        }
         skip.isEnabled = workout.canSkip
         previous.alpha = if (previous.isEnabled) 1f else .38f
         skip.alpha = if (skip.isEnabled) 1f else .38f

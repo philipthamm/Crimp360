@@ -94,7 +94,9 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     val completed get() = results.values.count { it.outcome == Outcome.COMPLETE }
     val totalHolds get() = holdIndices.size
     val canBack get() = index > 0
-    val canSkip get() = !needsBoard && holdIndices.any { it >= index }
+    val canNext get() = !finished
+    val canSkip get() = canNext && holdIndices.any { it >= index }
+    val skipsExercise get() = index == 0 && plan.exercises.size > 1
     private val starts = LongArray(steps.size + 1).apply {
         for (i in steps.indices) this[i + 1] = this[i] + steps[i].seconds * 1000L
     }
@@ -213,7 +215,7 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
     }
 
     fun next(now: Long) {
-        if (finished || needsBoard) return
+        if (!canNext) return
         val wasPaused = paused
         pause(now)
         if (current.phase == Phase.HOLD) record(index, Outcome.SKIPPED, phaseMillis)
@@ -222,12 +224,20 @@ internal class Workout(val plan: Plan, private val started: Long, now: Long) {
         leadInIfHolding()
     }
 
-    fun skipHang(now: Long) {
-        if (finished || needsBoard) return
-        val target = holdIndices.firstOrNull { it >= index } ?: return
+    fun skip(now: Long) {
+        if (finished) return
+        val target = if (skipsExercise) {
+            steps.indexOfFirst { it.exercise == 1 } - 1
+        } else {
+            holdIndices.firstOrNull { it >= index } ?: return
+        }
         val wasPaused = paused
         pause(now)
-        record(target, Outcome.SKIPPED, if (target == index) phaseMillis else 0)
+        for (i in index..target) {
+            if (steps[i].phase == Phase.HOLD) {
+                record(i, Outcome.SKIPPED, if (i == index) phaseMillis else 0)
+            }
+        }
         move(target + 1)
         paused = wasPaused
         leadInIfHolding()
