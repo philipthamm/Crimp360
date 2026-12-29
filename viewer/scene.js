@@ -251,12 +251,13 @@ if (renderer) {
     const targetY = aboveControls ? workoutTargetY(depth) : focusY;
     const target = new Vector3(0, targetY, 0.005);
     const position = new Vector3(pose.grip ? 0 : 0.052, targetY + (pose.grip ? 0.018 : 0.068), depth);
-    if (pose.blockPose != null) {
-      const flat = pose.blockPose >= 4;
+    if (pose.blockPose != null && block) {
+      const tilt = block.tilt;
       // Frame the grip and the raised plates together, including above workout controls.
-      const distance = Math.max(0.60 / field, 0.28 / (field * camera.aspect));
-      target.set(0, 0.425, 0);
-      position.set(flat ? 0.45 : 0, flat ? 0.85 : 0.12, 1).normalize().multiplyScalar(distance).add(target);
+      const close = MathUtils.smoothstep(block.phase, 0, 0.18) - MathUtils.smoothstep(block.phase, 0.52, 0.9);
+      const distance = Math.max((0.60 - 0.25 * close) / field, 0.28 / (field * camera.aspect));
+      target.set(0, 0.425 + 0.045 * close, 0);
+      position.set(0.45 * tilt, 0.12 + 0.73 * tilt, 1).normalize().multiplyScalar(distance).add(target);
     } else if (preview && board) {
       const face = pose.deep ? -1 : 1;
       const distance = Math.max(pose.workout ? 0.20 : 0.15, 0.123 / (field * Math.min(1, camera.aspect)));
@@ -505,7 +506,9 @@ if (renderer) {
       const previewKey = pose.workout && automatic && !reduce && pose.grip ? pose.previewPhase : undefined;
       let rolling;
       if (usingBlock) {
-        rolling = block.update(delta, pose, reduce);
+        const phase = block.phase;
+        rolling = block.update(motionDelta, pose, reduce);
+        if (automatic && phase !== block.phase) frame(pose, 0, reduce);
         dirty ||= rolling || pose !== lastPose;
       } else {
         adjustment.update(pose.home && !automatic ? 0 : delta, pose.deep, pose.loopAdjustment ?? false, reduce,
