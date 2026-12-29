@@ -85,6 +85,49 @@ class WorkoutTest {
     }
 
     @Test
+    fun nextStepBypassesInitialWarmUpWithALeadInBeforeTheFirstHang() {
+        val workout = Workout(plan, 1, 0)
+        assertTrue(workout.canNext)
+        workout.next(1000)
+        assertEquals(Phase.HOLD, workout.current.phase)
+        assertFalse(workout.isHolding)
+        assertTrue(workout.needsBoard)
+        assertEquals(PREP_SECONDS * 1000L, workout.remaining)
+        assertEquals(1000L, workout.snapshot().elapsed)
+        assertTrue(workout.snapshot().intervals.isEmpty())
+        val leadInEnd = 1000L + PREP_SECONDS * 1000L
+        workout.tick(leadInEnd)
+        workout.tick(leadInEnd + 500)
+        assertTrue(workout.isHolding)
+        assertFalse(workout.needsBoard)
+    }
+
+    @Test
+    fun skippingDuringInitialWarmUpMovesToTheNextExerciseAndKeepsItPaused() {
+        val next = exercise.copy(grip = Grip.OUTER_30, warmUp = 7)
+        val workout = Workout(plan.copy(exercises = listOf(exercise.copy(warmUp = 0), next)), 1, 0)
+        workout.pause(1000)
+        assertTrue(workout.canSkip)
+        assertTrue(workout.skipsExercise)
+        workout.skip(2000)
+        assertEquals(1, workout.current.exercise)
+        assertEquals(Phase.WARM_UP, workout.current.phase)
+        assertEquals(7000L, workout.remaining)
+        assertTrue(workout.needsBoard)
+        assertTrue(workout.isPaused)
+        assertFalse(workout.skipsExercise)
+        val session = workout.snapshot()
+        assertEquals(1000L, session.elapsed)
+        assertEquals(listOf(1, 2), session.intervals.map { it.repetition })
+        assertTrue(session.intervals.all { it.exercise == 0 && it.millis == 0L && it.outcome == Outcome.SKIPPED })
+        workout.resume(2000)
+        workout.tick(9000)
+        workout.tick(9500)
+        assertTrue(workout.isHolding)
+        assertFalse(workout.needsBoard)
+    }
+
+    @Test
     fun completingPreparationLeadsToBothRepetitions() {
         val workout = Workout(plan, 1, 1000)
         assertEquals(Phase.WARM_UP, workout.current.phase)
@@ -139,8 +182,6 @@ class WorkoutTest {
     @Test
     fun pauseSkipAndBackKeepStepAndResultInSync() {
         val workout = Workout(plan, 1, 0)
-        workout.next(1000)
-        assertEquals(Phase.WARM_UP, workout.current.phase)
         workout.tick(5000)
         workout.tick(5500)
         workout.tick(6500)
@@ -148,7 +189,7 @@ class WorkoutTest {
         assertEquals(3000L, workout.remaining)
         workout.tick(10000)
         assertEquals(3000L, workout.remaining)
-        workout.skipHang(10000)
+        workout.skip(10000)
         assertEquals(Phase.REST, workout.current.phase)
         assertEquals(1, workout.snapshot().skipped)
         workout.previous(10000)
@@ -325,7 +366,7 @@ class WorkoutTest {
         workout.tick(12000)
         assertEquals(6000L, workout.workoutElapsed)
         assertEquals(11000L, workout.workoutRemaining)
-        workout.skipHang(12000)
+        workout.skip(12000)
         assertEquals(6000L, workout.workoutElapsed)
         assertEquals(7000L, workout.workoutRemaining)
         assertEquals(5500L, workout.snapshot().elapsed)
@@ -336,9 +377,9 @@ class WorkoutTest {
         val workout = Workout(plan, 1, 0)
         workout.tick(5000)
         workout.tick(5500)
-        workout.skipHang(6500)
+        workout.skip(6500)
         assertFalse(workout.finished)
-        workout.skipHang(7500)
+        workout.skip(7500)
         assertTrue(workout.finished)
         assertTrue(workout.snapshot().finished)
         assertEquals(2, workout.snapshot().skipped)
@@ -355,7 +396,7 @@ class WorkoutTest {
         workout.pause(6500)
         workout.tick(9000)
         assertEquals(6f / 15, workout.timelineProgress, .0001f)
-        workout.skipHang(9000)
+        workout.skip(9000)
         assertEquals(9f / 15, workout.timelineProgress, .0001f)
         workout.previous(9000)
         assertEquals(5f / 15, workout.timelineProgress, .0001f)
